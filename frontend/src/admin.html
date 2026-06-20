@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ-панель: Редактор карты</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css?v=6">
+    <link rel="stylesheet" href="/css/admin.css?v=6">
+    <script>
+        // Блокируем отображение страницы до проверки пароля
+        document.documentElement.style.display = 'none';
+        
+        async function checkAdminAuth() {
+            const password = prompt('Введите пароль для доступа к админ-панели:');
+            if (!password) {
+                window.location.href = '/index.html';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('adminToken', data.token);
+                    document.documentElement.style.display = ''; // Показываем страницу
+                    console.log('Logged in as:', data.role);
+                } else {
+                    alert('Неверный пароль!');
+                    window.location.href = '/index.html';
+                }
+            } catch (err) {
+                console.error('Ошибка авторизации:', err);
+                alert('Ошибка сервера при авторизации.');
+                window.location.href = '/index.html';
+            }
+        }
+        
+        checkAdminAuth();
+    </script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Admin Controls -->
+        <aside class="sidebar glass-panel">
+            <div class="logo">
+                <h2>Админ-панель</h2>
+            </div>
+            
+            <div class="admin-tabs" style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <button class="btn active" id="tab-btn-graph" style="flex:1;">Граф</button>
+                <button class="btn" id="tab-btn-specs" style="flex:1;">Специалисты</button>
+            </div>
+            
+            <div id="tab-graph">
+                <div class="admin-tools">
+                <h3>Режимы</h3>
+                <div class="tool-group">
+                    <input type="radio" name="mode" id="mode-select" value="select" checked>
+                    <label for="mode-select" class="btn btn-primary">Выбор/Движение</label>
+
+                    <input type="radio" name="mode" id="mode-add-node" value="add-node">
+                    <label for="mode-add-node" class="btn ">Добавить точку</label>
+
+                    <input type="radio" name="mode" id="mode-add-edge" value="add-edge">
+                    <label for="mode-add-edge" class="btn">Связать (Ребро)</label>
+                    
+                    <button id="btn-delete" class="btn btn-danger">Удалить выбранное</button>
+                </div>
+
+                <div id="node-properties" class="properties-panel" style="display: none;">
+                    <h3>Свойства точки</h3>
+                    <form id="node-form">
+                        <label>Название:
+                            <input type="text" id="node-name" required>
+                            <select id="node-name-select" style="display: none;"></select>
+                        </label>
+                        <label>Тип:
+                            <select id="node-type">
+                                <option value="cabinet">Кабинет</option>
+                                <option value="reception">Регистратура</option>
+                                <option value="turn">Поворот коридора</option>
+                                <option value="stairs">Лестница</option>
+                                <option value="elevator">Лифт</option>
+                            </select>
+                        </label>
+                        <label>Триаж:
+                            <select id="node-triage">
+                                <option value="">Нет</option>
+                                <option value="red">Красный</option>
+                                <option value="yellow">Желтый</option>
+                                <option value="green">Зеленый</option>
+                            </select>
+                        </label>
+                        <label>Тип помощи:
+                            <select id="node-caretype">
+                                <option value="">Нет</option>
+                                <option value="red">Красный (неотложная)</option>
+                                <option value="green">Зеленый (профилактика)</option>
+                                <option value="blue">Голубой (терапевты)</option>
+                                <option value="purple">Фиолетовый (узкие специалисты)</option>
+                            </select>
+                        </label>
+                        <label>Категория:
+                            <select id="node-patientcategory">
+                                <option value="">Нет</option>
+                                <option value="adult">Взрослая</option>
+                                <option value="child">Детская</option>
+                            </select>
+                        </label>
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                        <button type="button" id="btn-qr" class="btn">Скачать QR-код</button>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="node-list-container">
+                <h3>Все точки</h3>
+                <ul id="admin-node-list" class="steps-list"></ul>
+            </div>
+            </div> <!-- end tab-graph -->
+
+            <div id="tab-specs" style="display: none;">
+                <h3>Управление специалистами</h3>
+                <form id="specialist-form" class="properties-panel" style="margin-top: 0; border-top: none; padding-top: 0; margin-bottom: 20px;">
+                    <input type="hidden" id="spec-id">
+                    <label>Кабинет: <input type="text" id="spec-cabinet" required></label>
+                    <label>Фамилия: <input type="text" id="spec-last" required></label>
+                    <label>Имя: <input type="text" id="spec-first" required></label>
+                    <label>Отчество: <input type="text" id="spec-middle" required></label>
+                    <label>Специальность: <input type="text" id="spec-specialty" required></label>
+                    <div style="display: flex; gap: 10px; margin-top: 10px;">
+                        <button type="submit" class="btn btn-primary" id="spec-submit-btn">Сохранить</button>
+                        <button type="button" class="btn" id="spec-cancel-btn" style="display:none;">Отмена</button>
+                    </div>
+                </form>
+                <div class="specialist-list-container" style="max-height: 400px; overflow-y: auto;">
+                    <ul id="specialist-list" class="steps-list"></ul>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Map Area -->
+        <main class="map-area">
+            <div class="floor-controls glass-panel">
+                <button class="floor-btn" data-floor="3">3 Этаж</button>
+                <button class="floor-btn" data-floor="2">2 Этаж</button>
+                <button class="floor-btn active" data-floor="1">1 Этаж</button>
+            </div>
+
+            <div class="map-container" id="map-container">
+                <div class="map-wrapper" id="map-wrapper">
+                    <img id="floor-image" src="/assets/stages/stage1.svg" alt="План этажа">
+                    <svg id="lines-layer" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: auto; overflow: visible;"></svg>
+                    <div id="markers-layer" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none;"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Node Modal -->
+    <div id="add-node-modal" class="modal glass-panel" style="display: none;">
+        <div class="modal-content">
+            <h3>Создание новой точки</h3>
+            <form id="new-node-form">
+                <label>Название: 
+                    <input type="text" id="new-node-name" required>
+                    <select id="new-node-name-select" style="display: none;"></select>
+                </label>
+                <label>Тип:
+                    <select id="new-node-type">
+                        <option value="cabinet">Кабинет</option>
+                        <option value="reception">Регистратура</option>
+                        <option value="turn">Поворот коридора</option>
+                        <option value="stairs">Лестница</option>
+                        <option value="elevator">Лифт</option>
+                    </select>
+                </label>
+                <label>Триаж:
+                    <select id="new-node-triage">
+                        <option value="">Нет</option>
+                        <option value="red">Красный</option>
+                        <option value="yellow">Желтый</option>
+                        <option value="green">Зеленый</option>
+                    </select>
+                </label>
+                <label>Тип помощи:
+                    <select id="new-node-caretype">
+                        <option value="">Нет</option>
+                        <option value="red">Красный (неотложная)</option>
+                        <option value="green">Зеленый (профилактика)</option>
+                        <option value="blue">Голубой (терапевты)</option>
+                        <option value="purple">Фиолетовый (узкие специалисты)</option>
+                    </select>
+                </label>
+                <label>Категория:
+                    <select id="new-node-patientcategory">
+                        <option value="">Нет</option>
+                        <option value="adult">Взрослая</option>
+                        <option value="child">Детская</option>
+                    </select>
+                </label>
+                <div class="modal-actions">
+                    <button type="submit" class="btn btn-primary">Создать</button>
+                    <button type="button" id="btn-cancel-node" class="btn">Отмена</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/api.js?v=3"></script>
+    <script src="/js/panzoom.js?v=3"></script>
+    <script src="/js/admin.js?v=3"></script>
+</body>
+</html>

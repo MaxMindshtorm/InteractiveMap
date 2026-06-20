@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Интерактивная карта больницы - Медгард</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css?v=7">
+</head>
+<body>
+    <div class="app-container" id="app-container">
+        <!-- Sidebar Navigation & Search -->
+        <aside class="sidebar glass-panel" id="app-sidebar">
+            <div class="logo">
+                <h2>Навигация</h2>
+            </div>
+            
+            <div class="search-section">
+                <div class="search-box">
+                    <input type="text" id="destination-input" placeholder="Куда вам нужно?" autocomplete="off">
+                    <div id="autocomplete-list" class="autocomplete-items"></div>
+                </div>
+
+                <div class="accessibility-toggle">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="accessible-toggle">
+                        <span class="slider round"></span>
+                    </label>
+                    <span class="toggle-label">♿ Маршрут без лестниц (только лифты)</span>
+                </div>
+            </div>
+
+            <div class="route-info" id="destination-info" style="display: none; margin-bottom: 15px; background: #eeeadd; padding: 15px; border-radius: 12px;">
+                <h3 id="dest-cabinet-name" style="margin-top: 0; color: #ff7300;"></h3>
+                <p id="dest-doctor-name" style="margin: 5px 0; font-weight: 600; font-size: 1.1em; color: #267359;"></p>
+                <h4 id="dest-doctor-spec" style="margin: 0; color: #267359;"></h4>
+            </div>
+
+            <div class="route-info" id="route-info" style="display: none;">
+                <h3>Ваш маршрут</h3>
+                <ul id="route-steps" class="steps-list">
+                    <!-- Steps will be populated by JS -->
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Sidebar Collapse Toggle Button -->
+        <button id="sidebar-toggle" class="sidebar-toggle-btn glass-panel" aria-label="Скрыть/показать меню">
+            <!-- Hamburger Icon (Menu) -->
+            <svg class="icon-menu" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+            <!-- Close Icon (X) -->
+            <svg class="icon-close" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+
+        <!-- Mobile Backdrop Overlay -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+        <!-- Map Area -->
+        <main class="map-area">
+            <div class="floor-controls glass-panel">
+                <button class="floor-btn" data-floor="3">3 Этаж</button>
+                <button class="floor-btn" data-floor="2">2 Этаж</button>
+                <button class="floor-btn active" data-floor="1">1 Этаж</button>
+            </div>
+
+            <div class="map-container" id="map-container">
+                <div class="map-wrapper" id="map-wrapper">
+                    <img id="floor-image" src="/assets/stages/stage1.svg" alt="План этажа">
+                    <svg id="lines-layer" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; overflow: visible;"></svg>
+                    <div id="markers-layer" style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none;"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0"></script>
+    <script src="/js/api.js?v=7"></script>
+    <script src="/js/panzoom.js?v=7"></script>
+    <script src="/js/app.js?v=7"></script>
+</body>
+</html>
