@@ -1,44 +1,58 @@
-version: "3.8"
-
 services:
   db:
-    image: postgres:15-alpine
-    container_name: map_db
-    env_file:
-      - .env
-    ports:
-      - "${DB_PORT}:5432"
+    image: postgres:15.14-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: map_backend
-    depends_on:
-      - db
-    env_file:
-      - .env
-    ports:
-      - "${BACKEND_PORT}:8080"
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      ADMIN_PASSWORD_FILE: /run/secrets/admin_passwords.txt
+      FLOOR_ASSETS_DIR: /app/floors
     volumes:
-      - ./admin_passwords.txt:/admin_passwords.txt
-    restart: always
+      - ./admin_passwords.txt:/run/secrets/admin_passwords.txt:ro
+      - ./frontend/public/assets/stages:/app/floors:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: map_frontend
+      target: production
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "${FRONTEND_PORT}:80"
-    volumes:
-      - ./frontend/src:/usr/share/nginx/html
-      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf
-    restart: always
+      - "${FRONTEND_PORT}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
 
 volumes:
   pgdata:

@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"log"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -14,49 +14,42 @@ import (
 )
 
 func CalculateRoute(c *gin.Context) {
-	startStr := c.Query("start")
-	endStr := c.Query("end")
-	accessibleStr := c.Query("accessible")
-
-	log.Printf("Calculating route from %s to %s (accessible: %s)", startStr, endStr, accessibleStr)
-
-	startID, err := uuid.Parse(startStr)
-	if err != nil {
-		log.Printf("Invalid start UUID: %v", startStr)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid start UUID"})
+	startID, errA := uuid.Parse(c.Query("start"))
+	endID, errB := uuid.Parse(c.Query("end"))
+	if errA != nil || errB != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Valid start and end IDs are required"})
 		return
 	}
-
-	endID, err := uuid.Parse(endStr)
-	if err != nil {
-		log.Printf("Invalid end UUID: %v", endStr)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid end UUID"})
-		return
+	stairFree := false
+	if raw := c.Query("accessible"); raw != "" {
+		var err error
+		stairFree, err = strconv.ParseBool(raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid accessible value"})
+			return
+		}
 	}
-
-	accessible, _ := strconv.ParseBool(accessibleStr)
-
 	var nodes []models.Node
 	var edges []models.Edge
-
-	if err := db.DB.Find(&nodes).Error; err != nil {
-		log.Printf("Error fetching nodes for route calculation: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch nodes"})
+	if err := db.DB.WithContext(c.Request.Context()).Find(&nodes).Error; err != nil {
+		writeDBError(c, err)
 		return
 	}
-	if err := db.DB.Find(&edges).Error; err != nil {
-		log.Printf("Error fetching edges for route calculation: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch edges"})
+	if err := db.DB.WithContext(c.Request.Context()).Find(&edges).Error; err != nil {
+		writeDBError(c, err)
 		return
 	}
-
-	path, err := algorithm.FindShortestPath(nodes, edges, startID, endID, accessible)
+	path, err := algorithm.FindShortestPath(c.Request.Context(), nodes, edges, startID, endID, stairFree)
 	if err != nil {
-		log.Printf("Error finding shortest path: %v", err)
+		if errors.Is(err, c.Request.Context().Err()) {
+			return
+		}
+		if err.Error() == "no path found" {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Маршрут не найден. Возможно, проход или лифт временно закрыт."})
+			return
+		}
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
-
-	log.Printf("Successfully calculated route from %s to %s", startStr, endStr)
 	c.JSON(http.StatusOK, path)
 }

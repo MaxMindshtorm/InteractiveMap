@@ -1,0 +1,13 @@
+server
+server.exe
+*.log
+*.pyc
+__pycache__/
+.cache/
+*.sql
+!db/migrations/*.sql
+*.md
+*.pdf
+*.docx
+.env*
+admin_passwords.txt

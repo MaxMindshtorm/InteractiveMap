@@ -1,3 +1,15 @@
 .env
+.env.test
 
 admin_passwords.txt
+backend/server
+backend/server.exe
+__pycache__/
+*.pyc
+.cache/
+.tools/
+dump.sql
+user@5.129.214.176
+*.docx
+*.log
+frontend/package-lock.json

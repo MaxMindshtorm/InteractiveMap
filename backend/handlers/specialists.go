@@ -1,77 +1,112 @@
 package handlers
 
 import (
-	"log"
 	"net/http"
+	"strconv"
 
 	"interactive-map/db"
 	"interactive-map/models"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
-// GetSpecialists returns all specialists
 func GetSpecialists(c *gin.Context) {
-	log.Println("Fetching all specialists")
 	var specialists []models.Specialist
 	if err := db.DB.Find(&specialists).Error; err != nil {
-		log.Printf("Error fetching specialists: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch specialists"})
+		writeDBError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, specialists)
 }
 
-// CreateSpecialist creates a new specialist
-func CreateSpecialist(c *gin.Context) {
-	var specialist models.Specialist
-	if err := c.ShouldBindJSON(&specialist); err != nil {
-		log.Printf("Error binding JSON for new specialist: %v", err)
+func validSpecialistInput(c *gin.Context) (specialistInput, uuid.UUID, bool) {
+	var input specialistInput
+	if err := decodeStrict(c, &input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid JSON or unexpected field"})
+		return input, uuid.Nil, false
+	}
+	if err := input.validate(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return input, uuid.Nil, false
+	}
+	id, err := uuid.Parse(input.NodeID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid node ID"})
+		return input, uuid.Nil, false
+	}
+	var node models.Node
+	if err := db.DB.First(&node, "id = ?", id).Error; err != nil {
+		writeLookupError(c, err, "Cabinet node not found")
+		return input, uuid.Nil, false
+	}
+	if node.Type != "cabinet" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Specialist node must be a cabinet"})
+		return input, uuid.Nil, false
+	}
+	return input, id, true
+}
+
+func applySpecialistInput(s *models.Specialist, input specialistInput, id uuid.UUID) {
+	s.NodeID = id
+	s.LastName = input.LastName
+	s.FirstName = input.FirstName
+	s.MiddleName = input.MiddleName
+	s.Specialty = input.Specialty
+}
+
+func CreateSpecialist(c *gin.Context) {
+	input, id, ok := validSpecialistInput(c)
+	if !ok {
 		return
 	}
+	var specialist models.Specialist
+	applySpecialistInput(&specialist, input, id)
 	if err := db.DB.Create(&specialist).Error; err != nil {
-		log.Printf("Error creating specialist: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create specialist"})
+		writeDBError(c, err)
 		return
 	}
-	log.Printf("Created specialist with ID: %v", specialist.ID)
+	c.Set("resourceID", specialist.ID)
 	c.JSON(http.StatusCreated, specialist)
 }
 
-// UpdateSpecialist updates an existing specialist
 func UpdateSpecialist(c *gin.Context) {
-	id := c.Param("id")
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid specialist ID"})
+		return
+	}
+	input, nodeID, ok := validSpecialistInput(c)
+	if !ok {
+		return
+	}
 	var specialist models.Specialist
 	if err := db.DB.First(&specialist, "id = ?", id).Error; err != nil {
-		log.Printf("Specialist not found for update: %v", id)
-		c.JSON(http.StatusNotFound, gin.H{"error": "Specialist not found"})
+		writeLookupError(c, err, "Specialist not found")
 		return
 	}
-
-	if err := c.ShouldBindJSON(&specialist); err != nil {
-		log.Printf("Error binding JSON for updating specialist %v: %v", id, err)
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
+	applySpecialistInput(&specialist, input, nodeID)
 	if err := db.DB.Save(&specialist).Error; err != nil {
-		log.Printf("Error saving updated specialist %v: %v", id, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update specialist"})
+		writeDBError(c, err)
 		return
 	}
-	log.Printf("Updated specialist with ID: %v", specialist.ID)
 	c.JSON(http.StatusOK, specialist)
 }
 
-// DeleteSpecialist deletes a specialist
 func DeleteSpecialist(c *gin.Context) {
-	id := c.Param("id")
-	if err := db.DB.Delete(&models.Specialist{}, "id = ?", id).Error; err != nil {
-		log.Printf("Error deleting specialist %v: %v", id, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete specialist"})
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid specialist ID"})
 		return
 	}
-	log.Printf("Deleted specialist with ID: %v", id)
-	c.JSON(http.StatusOK, gin.H{"message": "Specialist deleted"})
+	result := db.DB.Delete(&models.Specialist{}, "id = ?", id)
+	if result.Error != nil {
+		writeDBError(c, result.Error)
+		return
+	}
+	if result.RowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Specialist not found"})
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

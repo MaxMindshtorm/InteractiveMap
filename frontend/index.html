@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f2">
+  <title>Навигация по клинике — Медгард</title>
+  <link rel="stylesheet" href="/src/styles/base.css">
+  <link rel="stylesheet" href="/src/styles/components.css">
+</head>
+<body>
+  <div class="app-shell" id="app-container">
+    <aside class="sidebar public-sidebar" id="app-sidebar" aria-label="Навигация по клинике">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">+</div>
+        <div><strong>Медгард</strong><span>Навигация по клинике</span></div>
+      </div>
+      <div class="sidebar-divider"></div>
+
+      <section class="search-section" aria-labelledby="search-heading">
+        <h1 id="search-heading" class="sr-only">Поиск кабинета</h1>
+        <label class="origin-control" for="origin-select">Где я нахожусь?
+          <select id="origin-select"><option value="">Выберите начальную точку</option></select>
+        </label>
+        <p id="origin-status" class="muted small" role="status"></p>
+        <div class="search-box">
+          <label class="sr-only" for="destination-input">Куда вам нужно?</label>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="destination-input" type="search" placeholder="Куда вам нужно?" autocomplete="off"
+            role="combobox" aria-expanded="false" aria-controls="autocomplete-list" aria-autocomplete="list">
+          <div id="autocomplete-list" class="autocomplete-items" role="listbox"></div>
+        </div>
+        <label class="accessibility-chip" for="accessible-toggle">
+          <input type="checkbox" id="accessible-toggle" role="switch" aria-checked="false">
+          <span class="chip-icon" aria-hidden="true">♿︎</span>
+          <span>Без лестниц</span>
+        </label>
+      </section>
+
+      <section class="destination-card" id="destination-info" hidden aria-live="polite">
+        <div class="category-bar" aria-hidden="true"></div>
+        <div>
+          <p class="eyebrow">Пункт назначения</p>
+          <p id="dest-category-label" class="category-label"></p>
+          <h2 id="dest-cabinet-name"></h2>
+          <p id="dest-doctor-name" class="muted"></p>
+          <p id="dest-doctor-spec" class="muted small"></p>
+        </div>
+      </section>
+
+      <section class="route-card" id="route-info" hidden aria-live="polite" aria-busy="false">
+        <div class="section-heading"><h2>Ваш маршрут</h2><span id="route-status" class="status-text"></span></div>
+        <ol id="route-steps" class="route-timeline"></ol>
+      </section>
+    </aside>
+
+    <button id="sidebar-toggle" class="round-icon-button sidebar-toggle" type="button"
+      aria-label="Открыть меню" aria-expanded="true">
+      <span class="icon-menu" aria-hidden="true">☰</span><span class="icon-close" aria-hidden="true">×</span>
+    </button>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <main class="map-area" aria-label="Карта клиники">
+      <div class="floor-controls" role="group" aria-label="Выбор этажа">
+      </div>
+      <div class="zoom-controls" role="group" aria-label="Масштаб карты">
+        <button type="button" data-zoom="in" aria-label="Увеличить карту">+</button>
+        <button type="button" data-zoom="reset" aria-label="Сбросить масштаб">⌂</button>
+        <button type="button" data-zoom="out" aria-label="Уменьшить карту">−</button>
+      </div>
+      <div class="map-container" id="map-container">
+        <div class="map-wrapper" id="map-wrapper">
+          <img id="floor-image" src="/assets/stages/stage1.svg" alt="План первого этажа">
+          <svg id="lines-layer" aria-hidden="true"></svg>
+          <div id="markers-layer"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="loading-overlay" class="loading-overlay" hidden><div class="spinner" aria-hidden="true"></div><span>Загружаем карту…</span></div>
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+  <div id="error-screen" class="error-screen" role="alert" hidden></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

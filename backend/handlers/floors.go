@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"interactive-map/db"
@@ -11,10 +11,10 @@ import (
 )
 
 func GetFloors(c *gin.Context) {
-	log.Println("Fetching all floors")
+	slog.Info("Fetching floors")
 	var floors []models.Floor
 	if err := db.DB.Order("number asc").Find(&floors).Error; err != nil {
-		log.Printf("Error fetching floors: %v", err)
+		slog.Error("Failed to fetch floors", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch floors"})
 		return
 	}

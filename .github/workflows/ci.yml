@@ -1,0 +1,105 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15.14-alpine
+        env:
+          POSTGRES_USER: interactive_map
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: interactive_map
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U interactive_map -d interactive_map"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_DSN: host=127.0.0.1 port=5432 user=interactive_map password=test-only-password dbname=interactive_map sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l $(find . -name '*.go' -not -path './vendor/*'))"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -race ./algorithm ./auth ./config ./db ./handlers ./middleware
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run test:run
+      - run: bun run build
+
+  integration:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Create isolated test configuration
+        run: |
+          cp .env.example .env.test
+          sed -i "s/DB_PASSWORD=GENERATE_BEFORE_RUN/DB_PASSWORD=$(openssl rand -hex 32)/" .env.test
+          sed -i "s/JWT_SECRET=GENERATE_BEFORE_RUN/JWT_SECRET=$(openssl rand -hex 32)/" .env.test
+          printf 'ci-admin: %s\n' "$(openssl rand -hex 24)" > admin_passwords.txt
+          sed -i 's|PUBLIC_BASE_URL=https://example.invalid|PUBLIC_BASE_URL=http://127.0.0.1:18080|' .env.test
+          sed -i 's/DEV_MODE=false/DEV_MODE=true/' .env.test
+          sed -i 's/FRONTEND_PORT=8080/FRONTEND_PORT=18080/' .env.test
+          sed -i 's/POSTGRES_HOST_PORT=5432/POSTGRES_HOST_PORT=15432/' .env.test
+          cp .env.test .env
+      - name: Validate Compose variants
+        run: |
+          docker compose --env-file .env config --quiet
+          docker compose --env-file .env -f docker-compose.yml -f docker-compose.dev.yml config --quiet
+          docker compose --env-file .env.test -f docker-compose.yml -f docker-compose.test.yml config --quiet
+      - name: Build and start test stack
+        run: docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+      - name: Load synthetic fixture
+        run: docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml exec -T db psql -v ON_ERROR_STOP=1 -U interactive_map -d interactive_map < frontend/e2e/fixture.sql
+      - name: HTTP smoke
+        run: |
+          for path in / /admin /health/live /health/ready; do curl --fail --silent --output /dev/null "http://127.0.0.1:18080$path"; done
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/unknown)" = 404
+      - name: E2E and axe
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:18080
+        run: |
+          bun install --frozen-lockfile
+          bun x playwright install --with-deps chromium
+          export E2E_ADMIN_PASSWORD="$(sed -n 's/^[^:]*:[[:space:]]*//p' ../admin_passwords.txt)"
+          export E2E_JWT_SECRET="$(sed -n 's/^JWT_SECRET=//p' ../.env.test)"
+          bun run e2e
+      - name: Verify persistence across restart
+        run: |
+          docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml exec -T db psql -v ON_ERROR_STOP=1 -U interactive_map -d interactive_map -c "INSERT INTO nodes(id,floor_id,name,type,x,y) VALUES ('30000000-0000-4000-8000-000000000001',1,'Persistence check','turn',77,77)"
+          docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml restart db backend frontend
+          docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml up -d --wait
+          test "$(docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml exec -T db psql -U interactive_map -d interactive_map -Atc "SELECT count(*) FROM nodes WHERE id='30000000-0000-4000-8000-000000000001'")" = 1
+      - name: Test stack diagnostics
+        if: failure()
+        run: docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml ps -a
+      - name: Stop isolated stack
+        if: always()
+        run: docker compose --env-file .env.test -p interactivemap-ci -f docker-compose.yml -f docker-compose.test.yml down --volumes
