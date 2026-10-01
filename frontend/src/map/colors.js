@@ -14,6 +14,9 @@ export function getNodeColor(node, selected = false) {
   if (node.careType === 'green') return COLORS.accent;
   if (node.careType === 'blue') return COLORS.adult;
   if (node.careType === 'purple') return COLORS.finish;
+  if (node.careType === 'pediatrics') return COLORS.child;
+  if (node.careType === 'radiology') return COLORS.adult;
+  if (node.careType === 'functional_diagnostics') return COLORS.finish;
   if (node.triage === 'red') return COLORS.danger;
   if (node.triage === 'green') return COLORS.accent;
   if (node.triage === 'yellow') return '#f7b70b';
@@ -27,6 +30,9 @@ export function getDestinationPresentation(node) {
     green: ['Профилактика', COLORS.accent],
     blue: ['Терапия', COLORS.adult],
     purple: ['Узкий специалист', COLORS.finish],
+    pediatrics: ['Педиатрия', COLORS.child],
+    radiology: ['Лучевая диагностика', COLORS.adult],
+    functional_diagnostics: ['Функциональная диагностика', COLORS.finish],
   };
   const triageTypes = {
     red: ['Красная зона', COLORS.danger],

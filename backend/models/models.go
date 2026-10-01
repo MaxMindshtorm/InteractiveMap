@@ -21,7 +21,7 @@ type Node struct {
 	Name            string    `gorm:"size:100;not null" json:"name"`
 	Type            string    `gorm:"size:20;not null" json:"type"`   // 'cabinet', 'reception', 'turn', 'stairs', 'elevator'
 	Triage          string    `gorm:"size:20" json:"triage"`          // red, yellow, green
-	CareType        string    `gorm:"size:20" json:"careType"`        // red, green, blue, purple
+	CareType        string    `gorm:"size:32" json:"careType"`        // red, green, blue, purple, pediatrics, radiology, functional_diagnostics
 	PatientCategory string    `gorm:"size:20" json:"patientCategory"` // adult, child
 	X               float64   `gorm:"not null" json:"x"`              // Percentage 0-100
 	Y               float64   `gorm:"not null" json:"y"`              // Percentage 0-100

@@ -79,7 +79,7 @@ func (n *nodeInput) validate() error {
 			return errors.New("coordinates must be between 0 and 100")
 		}
 	}
-	if !oneOf(n.Triage, "", "red", "yellow", "green") || !oneOf(n.CareType, "", "red", "green", "blue", "purple") || !oneOf(n.PatientCategory, "", "adult", "child") {
+	if !oneOf(n.Triage, "", "red", "yellow", "green") || !oneOf(n.CareType, "", "red", "green", "blue", "purple", "pediatrics", "radiology", "functional_diagnostics") || !oneOf(n.PatientCategory, "", "adult", "child") {
 		return errors.New("invalid node category")
 	}
 	return nil

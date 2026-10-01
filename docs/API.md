@@ -19,7 +19,7 @@
 
 Все администраторы имеют роль `admin` и одинаковые права. Личное имя и пароль берутся из `admin_passwords.txt`; audit-событие содержит `actor_id` и `actor_name`. После смены пароля версия учётных данных меняется, поэтому старый JWT больше не принимается.
 
-Точка при создании и обновлении: `floorId` (существующий номер этажа), `name` (1–100 символов), `type` (`cabinet`, `reception`, `exit`, `turn`, `stairs`, `elevator`), `x` и `y` (проценты 0–100). Optional enum: `triage` (`red`, `yellow`, `green`), `careType` (`red`, `green`, `blue`, `purple`), `patientCategory` (`adult`, `child`). Пустая строка означает отсутствие категории. `id` и `createdAt` из body не принимаются.
+Точка при создании и обновлении: `floorId` (существующий номер этажа), `name` (1–100 символов), `type` (`cabinet`, `reception`, `exit`, `turn`, `stairs`, `elevator`), `x` и `y` (проценты 0–100). Optional enum: `triage` (`red`, `yellow`, `green`), `careType` (`red`, `green`, `blue`, `purple`, `pediatrics`, `radiology`, `functional_diagnostics`), `patientCategory` (`adult`, `child`). Пустая строка означает отсутствие категории. `id` и `createdAt` из body не принимаются.
 
 Связь при создании: `nodeAId`, `nodeBId` (разные существующие UUID), `weight` (конечное число > 0), `kind` (`walk`, `stairs`, `elevator`), `isActive` (boolean, по умолчанию true). Внутри этажа нужен `walk`; между этажами — одинаковые лестничные или лифтовые portal-узлы с соответствующим `kind`. Обратная пара запрещена. При обновлении передайте `weight` и, при необходимости, `isActive`. Закрытые связи исключаются из маршрута.
 
