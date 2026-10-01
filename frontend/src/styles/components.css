@@ -1,0 +1,53 @@
+.search-section { display: grid; gap: var(--space-4); }
+.search-box { position: relative; }
+.search-box input { width: 100%; min-height: 50px; padding: 0 16px 0 42px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #fff; color: var(--color-text); }
+.search-box input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 4px var(--color-accent-soft); outline: 0; }
+.search-icon { position: absolute; top: 10px; left: 14px; z-index: 1; color: var(--color-text-muted); font-size: 1.5rem; pointer-events: none; }
+.autocomplete-items { position: absolute; top: calc(100% + 6px); right: 0; left: 0; z-index: 40; overflow: hidden; border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: #fff; box-shadow: var(--shadow-lg); }
+.autocomplete-option { display: grid; grid-template-columns: 1fr auto; gap: 3px var(--space-2); width: 100%; padding: var(--space-3); border: 0; border-bottom: 1px solid var(--color-neutral); background: #fff; color: var(--color-text); text-align: left; }
+.autocomplete-option:last-child { border-bottom: 0; }
+.autocomplete-option:hover, .autocomplete-option[aria-selected="true"] { background: var(--color-accent-soft); }
+.autocomplete-option small { grid-column: 1 / -1; color: var(--color-text-muted); }
+.option-floor { color: var(--color-accent); font-size: .82rem; }
+.accessibility-chip { display: inline-flex; width: fit-content; min-height: 40px; align-items: center; gap: var(--space-2); padding: 7px 12px; border: 1px solid var(--color-accent-border); border-radius: 999px; background: #fff; color: var(--color-text-muted); font-weight: 600; cursor: pointer; }
+.accessibility-chip input { position: absolute; opacity: 0; }
+.accessibility-chip:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent); color: #fff; }
+.chip-icon { color: var(--color-accent); font-family: sans-serif; font-size: 1.2rem; }
+.accessibility-chip:has(input:checked) .chip-icon { color: #fff; }
+.destination-card, .route-card { position: relative; margin-top: var(--space-5); padding: var(--space-4); border-radius: var(--radius-md); background: #fff; box-shadow: var(--shadow-sm); }
+.destination-card { display: flex; gap: var(--space-3); overflow: hidden; }
+.category-bar { width: 5px; flex: 0 0 5px; border-radius: 999px; background: var(--destination-color, var(--color-warn)); }
+.category-label { display: inline-flex; width: fit-content; margin: 0 0 var(--space-1) !important; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--destination-color, var(--color-warn)) 14%, white); color: var(--color-text); font-size: .72rem; font-weight: 700; }
+.destination-card h2, .route-card h2 { margin: 3px 0 7px; font-size: 1.1rem; }
+.destination-card p { margin: 3px 0; }
+.eyebrow, .status-text { color: var(--color-accent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.route-timeline { position: relative; display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.route-timeline::before { position: absolute; top: 18px; bottom: 18px; left: 13px; width: 2px; background: var(--color-accent-border); content: ""; }
+.timeline-step { position: relative; display: flex; align-items: flex-start; gap: var(--space-3); }
+.timeline-marker { position: relative; z-index: 1; display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 3px solid #fff; border-radius: 50%; background: var(--color-border); color: var(--color-text-muted); box-shadow: var(--shadow-sm); font-size: .75rem; }
+.timeline-start .timeline-marker { background: var(--color-accent); color: #fff; }
+.timeline-transition .timeline-marker { background: var(--color-neutral); color: var(--color-accent); }
+.timeline-finish .timeline-marker { background: var(--color-warn); color: var(--color-text); }
+.timeline-step strong, .timeline-step .muted { display: block; }
+.timeline-step strong { padding-top: 4px; font-size: .9rem; }
+.empty-state { color: var(--color-text-muted); }
+
+/* Shared map markers: used by both the public map and the admin editor. */
+.marker-pin, .marker-dot { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; border: 0; background: transparent; pointer-events: none; transform: translate(-50%, -100%) scale(var(--marker-scale, 1)); transform-origin: 50% 100%; transition: transform .1s ease-out; }
+.marker-pin.interactive-marker, .marker-dot.interactive-marker { pointer-events: auto; cursor: pointer; }
+.marker-pin svg { display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+.marker-dot { transform: translate(-50%, -50%) scale(var(--marker-scale, 1)); }
+.marker-dot svg { width: 18px; height: 18px; }
+.marker-text { position: absolute; bottom: calc(var(--pin-h) - 2px); left: 50%; width: max-content; max-width: 180px; padding: 3px 7px; transform: translateX(-50%); border-radius: 999px; background: #fff; color: var(--color-text); box-shadow: var(--shadow-sm); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.marker-dot .marker-text { bottom: 18px; }
+.marker-transition .marker-text { color: var(--color-warn); }
+.marker-start .marker-text { color: var(--color-accent); }
+.marker-pulse { position: absolute; bottom: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 50%; background: rgba(0,135,66,.35); animation: pulse 1.8s ease-out infinite; }
+@keyframes pulse { from { opacity: .8; transform: translateX(-50%) scale(.7); } to { opacity: 0; transform: translateX(-50%) scale(2.4); } }
+.origin-control { display: grid; gap: 6px; margin-bottom: 8px; font-weight: 600; }
+.origin-control select { width: 100%; min-height: 42px; padding: 7px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: #fff; color: var(--color-text); }
+#origin-status { min-height: 1.3em; margin: 0 0 12px; }
+.timeline-action { padding: 0; border: 0; background: transparent; color: var(--color-text); font-weight: 700; text-align: left; }
+.timeline-action:hover { color: var(--color-accent); text-decoration: underline; }
+.timeline-step.active { border-left: 3px solid var(--color-accent); }

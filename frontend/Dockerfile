@@ -1,10 +1,20 @@
-FROM nginx:alpine
+FROM oven/bun:1.4.2-alpine AS dependencies
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
-# The nginx.conf and html files are mounted via volume in docker-compose.yml for hot-reloading during development.
-# In a real production build, we would COPY them.
-# COPY ./nginx.conf /etc/nginx/conf.d/default.conf
-# COPY ./src /usr/share/nginx/html
+FROM dependencies AS development
+COPY . .
+USER bun
+EXPOSE 5173
+CMD ["bun", "run", "dev", "--host", "0.0.0.0"]
 
-EXPOSE 80
+FROM dependencies AS builder
+COPY . .
+RUN bun run build
 
-CMD ["nginx", "-g", "daemon off;"]
+FROM nginxinc/nginx-unprivileged:1.27.5-alpine AS production
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.inc /etc/nginx/security-headers.inc
+EXPOSE 8080

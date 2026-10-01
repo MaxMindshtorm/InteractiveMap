@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Админ-панель — Лайт</title>
+  <link rel="stylesheet" href="/src/styles/base.css">
+  <link rel="stylesheet" href="/src/styles/components.css">
+  <link rel="stylesheet" href="/src/styles/admin.css">
+</head>
+<body>
+  <div class="app-shell admin-shell" id="app-container">
+    <aside class="sidebar admin-sidebar" id="app-sidebar" aria-label="Инструменты администратора">
+      <div class="brand-block"><div class="brand-mark" aria-hidden="true">+</div><div><strong>Лайт</strong><span>Редактор карты</span></div></div>
+      <div class="sidebar-divider"></div>
+      <nav class="admin-tabs" role="tablist" aria-label="Разделы админки">
+        <button class="tab-btn active" id="tab-btn-graph" type="button" role="tab" aria-selected="true" aria-controls="tab-graph">Граф</button>
+        <button class="tab-btn" id="tab-btn-specs" type="button" role="tab" aria-selected="false" aria-controls="tab-specs">Специалисты</button>
+      </nav>
+      <div id="tab-graph" role="tabpanel" aria-labelledby="tab-btn-graph">
+        <section class="admin-section"><h2>Режимы</h2><div class="tool-group">
+          <label class="mode-choice"><input type="radio" name="mode" value="select" checked><span>Выбор / движение</span></label>
+          <label class="mode-choice"><input type="radio" name="mode" value="add-node"><span>Добавить точку</span></label>
+          <button id="btn-add-node-form" type="button" class="btn">Добавить по координатам</button>
+          <label class="mode-choice"><input type="radio" name="mode" value="add-edge"><span>Связать ребром</span></label>
+          <button id="btn-delete" type="button" class="btn btn-danger">Удалить выбранное</button>
+        </div></section>
+        <section id="node-properties" class="properties-panel" hidden><h2>Свойства точки</h2><form id="node-form">
+          <label>Название <input id="node-name" type="text" required><select id="node-name-select" hidden></select></label>
+          <label>Тип <select id="node-type"><option value="cabinet">Кабинет</option><option value="reception">Регистратура</option><option value="exit">Выход</option><option value="turn">Поворот коридора</option><option value="stairs">Лестница</option><option value="elevator">Лифт</option></select></label>
+          <label>Цветовой код <select id="node-triage"><option value="">Нет</option><option value="red">Красный</option><option value="yellow">Жёлтый</option><option value="green">Зелёный</option></select></label>
+          <label>Тип помощи <select id="node-caretype"><option value="">Нет</option><option value="red">Неотложная</option><option value="green">Профилактика</option><option value="blue">Терапия</option><option value="purple">Узкие специалисты</option><option value="pediatrics">Педиатрия</option><option value="radiology">Лучевая диагностика</option><option value="functional_diagnostics">Функциональная диагностика</option></select></label>
+          <label>Категория <select id="node-patientcategory"><option value="">Нет</option><option value="adult">Взрослая</option><option value="child">Детская</option></select></label>
+          <label>X, % <input id="node-x" type="number" min="0" max="100" step="any" required></label><label>Y, % <input id="node-y" type="number" min="0" max="100" step="any" required></label>
+          <button type="submit" class="btn btn-primary">Сохранить</button><button id="btn-qr" type="button" class="btn">Скачать QR-код</button>
+        </form></section>
+        <section class="admin-section node-list-container"><h2>Точки этажа</h2><label>Поиск точек <input id="admin-node-search" type="search"></label><ul id="admin-node-list" class="entity-list"></ul></section>
+        <section class="admin-section"><h2>Связи этажа</h2><ul id="admin-edge-list" class="entity-list"></ul>
+          <form id="edge-form" class="properties-panel"><label>Начало <select id="edge-start" required></select></label><label>Этаж назначения <select id="edge-target-floor" required></select></label><label>Конец <select id="edge-end" required></select></label><label>Вес <input id="edge-weight" type="number" min="0.001" step="any" required></label><label>Тип перехода <select id="edge-kind"><option value="walk">Проход</option><option value="stairs">Лестница</option><option value="elevator">Лифт</option></select></label><label><input id="edge-active" type="checkbox" checked> Связь открыта</label><div class="form-actions"><button type="submit" class="btn btn-primary">Создать связь</button><button id="edge-delete" type="button" class="btn btn-danger" disabled>Удалить выбранную</button></div></form>
+        </section>
+      </div>
+      <div id="tab-specs" role="tabpanel" aria-labelledby="tab-btn-specs" hidden>
+        <section class="admin-section"><h2>Специалисты</h2><form id="specialist-form" class="properties-panel">
+          <input id="spec-id" type="hidden"><label>Кабинет <select id="spec-cabinet" required></select></label><label>Фамилия <input id="spec-last" required></label><label>Имя <input id="spec-first" required></label><label>Отчество <input id="spec-middle" required></label><label>Специальность <input id="spec-specialty" required></label>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">Сохранить</button><button id="spec-cancel-btn" type="button" class="btn" hidden>Отмена</button></div>
+        </form><ul id="specialist-list" class="entity-list"></ul></section>
+      </div>
+      <button id="logout-button" class="btn logout-button" type="button">Выйти</button>
+    </aside>
+    <button id="sidebar-toggle" class="round-icon-button sidebar-toggle" type="button" aria-label="Открыть меню" aria-expanded="true">
+      <span class="icon-menu" aria-hidden="true">☰</span><span class="icon-close" aria-hidden="true">×</span>
+    </button>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <main class="map-area" aria-label="Редактор карты">
+      <div class="floor-controls" role="group" aria-label="Выбор этажа"></div>
+      <div class="zoom-controls" role="group" aria-label="Масштаб карты"><button type="button" data-zoom="in" aria-label="Увеличить карту">+</button><button type="button" data-zoom="reset" aria-label="Сбросить масштаб">⌂</button><button type="button" data-zoom="out" aria-label="Уменьшить карту">−</button></div>
+      <div class="map-container" id="map-container"><div class="map-wrapper" id="map-wrapper"><img id="floor-image" src="/assets/stages/stage1.svg" alt="План первого этажа"><svg id="lines-layer"></svg><div id="markers-layer"></div></div></div>
+    </main>
+  </div>
+  <div id="auth-overlay" class="auth-overlay"><form id="login-form" class="auth-card" role="dialog" aria-modal="true" aria-labelledby="auth-title"><div class="brand-mark" aria-hidden="true">+</div><h1 id="auth-title">Вход в админ-панель</h1><p id="auth-message" class="muted">Введите пароль администратора.</p><label>Пароль<input id="login-password" type="password" autocomplete="current-password" required></label><button class="btn btn-primary" type="submit">Войти</button></form></div>
+  <div id="add-node-modal" class="modal" hidden><form id="new-node-form" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="new-node-title"><h2 id="new-node-title">Новая точка</h2><label>Название <input id="new-node-name" required><select id="new-node-name-select" hidden></select></label><label>Тип <select id="new-node-type"><option value="cabinet">Кабинет</option><option value="reception">Регистратура</option><option value="exit">Выход</option><option value="turn">Поворот коридора</option><option value="stairs">Лестница</option><option value="elevator">Лифт</option></select></label><label>Триаж <select id="new-node-triage"><option value="">Нет</option><option value="red">Красный</option><option value="yellow">Жёлтый</option><option value="green">Зелёный</option></select></label><label>Тип помощи <select id="new-node-caretype"><option value="">Нет</option><option value="red">Неотложная</option><option value="green">Профилактика</option><option value="blue">Терапия</option><option value="purple">Узкие специалисты</option><option value="pediatrics">Педиатрия</option><option value="radiology">Лучевая диагностика</option><option value="functional_diagnostics">Функциональная диагностика</option></select></label><label>Категория <select id="new-node-patientcategory"><option value="">Нет</option><option value="adult">Взрослая</option><option value="child">Детская</option></select></label><label>X, % <input id="new-node-x" type="number" min="0" max="100" step="any" required></label><label>Y, % <input id="new-node-y" type="number" min="0" max="100" step="any" required></label><div class="form-actions"><button class="btn btn-primary" type="submit">Создать</button><button id="btn-cancel-node" class="btn" type="button">Отмена</button></div></form></div>
+  <div id="loading-overlay" class="loading-overlay" hidden><div class="spinner" aria-hidden="true"></div><span>Загружаем редактор…</span></div><div id="toast-region" class="toast-region" role="status" aria-live="polite"></div><div id="error-screen" class="error-screen" role="alert" hidden></div>
+  <script type="module" src="/src/admin.js"></script>
+</body>
+</html>
