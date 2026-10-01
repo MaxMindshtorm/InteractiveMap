@@ -42,10 +42,10 @@
 .marker-text { position: absolute; bottom: calc(var(--pin-h) - 2px); left: 50%; width: max-content; max-width: 180px; padding: 3px 7px; transform: translateX(-50%); border-radius: 999px; background: #fff; color: var(--color-text); box-shadow: var(--shadow-sm); font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .marker-dot .marker-text { bottom: 18px; }
 .marker-turn { width: 24px; height: 24px; transform-origin: 50% 50%; }
-.marker-turn-symbol { display: grid; width: 14px; height: 14px; place-items: center; border-radius: 50%; background: #000; }
-.marker-turn-symbol::after { width: 6px; height: 6px; border-radius: 50%; background: #fff; content: ""; }
-.marker-turn.marker-selected .marker-turn-symbol { box-shadow: 0 0 0 3px #f7b70b; }
-.marker-turn .marker-text { bottom: calc(50% + 10px); padding: 2px 5px; font-size: .6rem; }
+.marker-turn-symbol { display: grid; width: 10px; height: 10px; place-items: center; border-radius: 50%; background: #000; }
+.marker-turn-symbol::after { width: 4px; height: 4px; border-radius: 50%; background: #fff; content: ""; }
+.marker-turn.marker-selected .marker-turn-symbol { box-shadow: 0 0 0 2px #f7b70b; }
+.marker-turn .marker-text { bottom: calc(50% + 7px); padding: 1px 4px; font-size: .5rem; }
 .marker-transition .marker-text { color: var(--color-warn); }
 .marker-start .marker-text { color: var(--color-accent); }
 .marker-pulse { position: absolute; bottom: -5px; left: 50%; width: 22px; height: 10px; transform: translateX(-50%); border-radius: 50%; background: rgba(0,135,66,.35); animation: pulse 1.8s ease-out infinite; }
