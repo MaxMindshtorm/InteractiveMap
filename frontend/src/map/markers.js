@@ -26,7 +26,8 @@ function pinSvg(color, size = 28) {
 /** @param {object} node @param {{interactive?: boolean, selected?: boolean, kind?: string, label?: string}} [options] */
 export function createMarker(node, options = {}) {
   const { interactive = false, selected = false, kind = 'default', label = node.name } = options;
-  const className = kind === 'dot' ? 'marker-dot' : 'marker-pin';
+  const isTurn = node.type === 'turn' && (kind === 'default' || kind === 'dot');
+  const className = isTurn || kind === 'dot' ? 'marker-dot' : 'marker-pin';
   const marker = element(interactive ? 'button' : 'div', `${className}${interactive ? ' interactive-marker' : ''}`);
   marker.style.left = `${node.x}%`;
   marker.style.top = `${node.y}%`;
@@ -38,7 +39,13 @@ export function createMarker(node, options = {}) {
   const text = element('span', 'marker-text');
   text.textContent = label;
   marker.append(text);
-  if (kind === 'start') {
+  if (isTurn) {
+    marker.classList.add('marker-turn');
+    if (selected) marker.classList.add('marker-selected');
+    const symbol = element('span', 'marker-turn-symbol');
+    symbol.setAttribute('aria-hidden', 'true');
+    marker.append(symbol);
+  } else if (kind === 'start') {
     marker.classList.add('marker-start');
     marker.append(pinSvg(COLORS.accent));
     const pulse = element('span', 'marker-pulse');
