@@ -10,7 +10,7 @@ export function setupAdminAuth({ onAuthenticated }) {
   const showLogin = (text = 'Введите пароль администратора.') => { message.textContent = text; setLocked(true); };
   const login = async (event) => {
     event.preventDefault(); const button = form.querySelector('button[type="submit"]'); button.disabled = true;
-    try { const result = await api.login(password.value); setToken(result.token); setLocked(false); logout?.focus(); onAuthenticated?.(); }
+    try { const result = await api.login(password.value); setToken(result.token); setLocked(false); onAuthenticated?.(); }
     catch (error) { message.textContent = error instanceof ApiError && error.status === 401 ? 'Неверный пароль.' : getErrorMessage(error, 'Ошибка авторизации.'); }
     finally { button.disabled = false; }
   };

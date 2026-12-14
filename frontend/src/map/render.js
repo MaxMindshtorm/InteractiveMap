@@ -27,11 +27,13 @@ export function drawPath(linesLayer, path, floor, scale) {
   }
 }
 
-export function drawGraph(linesLayer, nodes, edges, floor, scale, mode, linkingStart, pointer, onEdgeSelect) {
+export function drawGraph(linesLayer, nodes, edges, floor, scale, connection, onEdgeSelect) {
   clear(linesLayer);
+  const byId = new Map(nodes.map((node) => [node.id, node]));
   const width = 2 * Math.min(1, 1.5 / Math.max(scale, 1));
   for (const edge of edges) {
-    const a = nodes.find((node) => node.id === edge.nodeAId); const b = nodes.find((node) => node.id === edge.nodeBId);
+    const a = byId.get(edge.nodeAId);
+    const b = byId.get(edge.nodeBId);
     if (!a || !b || (a.floorId !== floor && b.floorId !== floor)) continue;
     if (a.floorId !== b.floorId) {
       const portal = a.floorId === floor ? a : b;
@@ -40,11 +42,19 @@ export function drawGraph(linesLayer, nodes, edges, floor, scale, mode, linkingS
     }
     const [first, second] = getEdgeColors(a, b);
     const line = svgLine(a, b, first === COLORS.edge ? COLORS.edge : first, width); line.setAttribute('class', 'admin-edge-line'); line.setAttribute('stroke-dasharray', edge.isActive ? '' : '5 5'); line.addEventListener('click', () => onEdgeSelect?.(edge)); linesLayer.append(line);
-    if (second) linesLayer.append(svgLine(a, b, second, width, '10 10'));
+    if (second) {
+      const overlay = svgLine(a, b, second, width, '10 10');
+      overlay.setAttribute('pointer-events', 'none');
+      linesLayer.append(overlay);
+    }
   }
-  if (mode === 'add-edge' && linkingStart && linkingStart.floorId === floor && pointer) {
-    linesLayer.append(svgLine(linkingStart, pointer, COLORS.edge, width, '5 5'));
-  }
+  const { source, destination, picking, selected } = connection || {};
+  if (source?.floorId !== floor || (!picking && destination?.floorId !== floor)) return null;
+  const preview = svgLine(source, destination || source, COLORS.accent, width, selected?.isActive ? '' : '7 5');
+  preview.classList.add('edge-preview');
+  preview.setAttribute('pointer-events', 'none');
+  linesLayer.append(preview);
+  return picking ? preview : null;
 }
 
 export function renderPublicMarkers(layer, nodes, floor, startNode, path, onCabinetClick) {
@@ -61,20 +71,22 @@ export function renderPublicMarkers(layer, nodes, floor, startNode, path, onCabi
     }
   }
   for (const node of nodes) {
-    if (node.floorId !== floor || !['cabinet', 'reception', 'exit'].includes(node.type) || pathIds.has(node.id)) continue;
+    if (node.floorId !== floor || !['cabinet', 'reception', 'exit'].includes(node.type) || node.id === startNode?.id || pathIds.has(node.id)) continue;
     const marker = createMarker(node, { interactive: true });
     marker.addEventListener('click', () => onCabinetClick(node));
     layer.append(marker);
   }
   if (startNode?.floorId === floor) layer.append(createMarker(startNode, { kind: 'start', label: startNode.name }));
-  if (endNode?.floorId === floor) layer.append(createMarker(endNode, { kind: 'finish', label: endNode.name }));
+  if (endNode?.floorId === floor && endNode.id !== startNode?.id) layer.append(createMarker(endNode, { kind: 'finish', label: endNode.name }));
 }
 
-export function renderAdminMarkers(layer, nodes, floor, selectedNode, onSelect) {
+export function renderAdminMarkers(layer, nodes, floor, selectedNode, onSelect, connection) {
   clear(layer);
   for (const node of nodes.filter((item) => item.floorId === floor)) {
     const marker = createMarker(node, { interactive: true, kind: node.type === 'cabinet' ? 'default' : 'dot', selected: node.id === selectedNode?.id, label: node.name });
     marker.classList.add('admin-marker');
+    if (node.id === connection?.source?.id) marker.querySelector('.marker-text').dataset.endpoint = 'А';
+    if (node.id === connection?.destination?.id) marker.querySelector('.marker-text').dataset.endpoint = 'Б';
     marker.addEventListener('click', (event) => { event.stopPropagation(); onSelect(node); });
     layer.append(marker);
   }

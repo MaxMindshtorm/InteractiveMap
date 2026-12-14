@@ -4,6 +4,7 @@ import { createMapData } from './core/map-data.js';
 import { getErrorMessage, showError, showToast } from './core/errors.js';
 import { startLoading, stopLoading } from './ui/loading.js';
 import { createPanzoom } from './map/panzoom.js';
+import { getMarkerAriaLabel } from './map/markers.js';
 import { drawGraph, renderAdminMarkers } from './map/render.js';
 import { findNodeAt, pointPercent } from './map/geometry.js';
 import { setupAdminAuth } from './features/admin/auth.js';
@@ -16,11 +17,12 @@ import { setupEdgeEditor } from './features/admin/edges.js';
 import { setupDrawer } from './features/public/drawer.js';
 
 const data = createMapData();
-const state = { floor: 1, mode: 'select', selected: null, linking: null, pointer: null, drag: null, tempPosition: null, edgePending: false };
+const state = { floor: 1, mode: 'select', selected: null, connection: null, drag: null, tempPosition: null };
 const ui = {
   image: document.getElementById('floor-image'),
   wrapper: document.getElementById('map-wrapper'),
   lines: document.getElementById('lines-layer'),
+  preview: null,
   markers: document.getElementById('markers-layer'),
   properties: document.getElementById('node-properties'),
   nodeForm: document.getElementById('node-form'),
@@ -37,8 +39,12 @@ const nodeSelect = document.getElementById('node-name-select'); const newNodeSel
 function nodePayload(node) { return { floorId: node.floorId, name: node.name, type: node.type, x: node.x, y: node.y, triage: node.triage || '', careType: node.careType || '', patientCategory: node.patientCategory || '' }; }
 
 function drawMap() {
-  drawGraph(ui.lines, data.nodes, data.edges, state.floor, panzoom?.getScale() || 1, state.mode, state.linking, state.pointer, (edge) => edgeEditor?.select(edge));
-  renderAdminMarkers(ui.markers, data.nodes, state.floor, state.selected, onMarkerSelect);
+  ui.preview = drawGraph(ui.lines, data.nodes, data.edges, state.floor, panzoom?.getScale() || 1, state.connection, (edge) => {
+    switchTab('edges');
+    drawer.open();
+    edgeEditor.select(edge);
+  });
+  renderAdminMarkers(ui.markers, data.nodes, state.floor, state.selected, onMarkerSelect, state.connection);
   attachDragHandlers();
 }
 
@@ -52,7 +58,7 @@ function draw() {
 
 function renderNodeList() {
   const query = document.getElementById('admin-node-search').value.trim().toLocaleLowerCase();
-  ui.nodeList.replaceChildren(); data.nodes.filter((node) => node.floorId === state.floor && node.name.toLocaleLowerCase().includes(query)).forEach((node) => { const item = document.createElement('li'); const button = document.createElement('button'); button.type = 'button'; button.className = 'entity-main'; button.textContent = `${node.name} (${node.type})`; button.addEventListener('click', () => onMarkerSelect(node)); item.append(button); ui.nodeList.append(item); });
+  ui.nodeList.replaceChildren(); data.nodes.filter((node) => node.floorId === state.floor && node.name.toLocaleLowerCase().includes(query)).forEach((node) => { const item = document.createElement('li'); const button = document.createElement('button'); button.type = 'button'; button.className = 'entity-main'; button.textContent = getMarkerAriaLabel(node); button.addEventListener('click', () => onMarkerSelect(node)); item.append(button); ui.nodeList.append(item); });
 }
 
 function updateInputMode(type, input, select) { input.hidden = false; select.hidden = true; input.required = true; select.required = false; }
@@ -69,84 +75,101 @@ const nodeDialog = createDialog({ overlay: ui.modal, dialog: ui.newForm, onClose
 
 function onMarkerSelect(node) {
   if (state.mode === 'add-edge') {
-    if (state.edgePending) return;
-    if (!state.linking) {
-      state.linking = node;
-      drawMap();
-    } else if (state.linking.id !== node.id) {
-      const start = state.linking;
-      state.linking = null;
-      drawMap();
-      createEdge(start, node);
-    }
+    edgeEditor.choose(node);
     return;
   }
-  state.selected = node; showProperties(node); drawMap();
+  switchTab('graph');
+  state.selected = node;
+  showProperties(node);
+  drawMap();
+  drawer.open();
+  ui.properties.scrollIntoView({ block: 'start' });
+  document.getElementById('close-properties').focus({ preventScroll: true });
 }
 
 function attachDragHandlers() {
   ui.markers.querySelectorAll('.admin-marker').forEach((marker) => marker.addEventListener('pointerdown', (event) => {
     if (state.mode !== 'select' || event.button !== 0) return;
     const node = data.nodes.find((item) => item.id === marker.dataset.nodeId); if (!node) return;
-    state.selected = node; state.drag = { node, oldX: node.x, oldY: node.y, pointerId: event.pointerId }; marker.setPointerCapture?.(event.pointerId); event.preventDefault();
-    const move = (moveEvent) => { if (!state.drag || moveEvent.pointerId !== state.drag.pointerId) return; const point = pointPercent(ui.lines, moveEvent.clientX, moveEvent.clientY); node.x = Math.max(0, Math.min(100, point.x)); node.y = Math.max(0, Math.min(100, point.y)); mapFrame.schedule(); };
+    state.drag = { node, oldX: node.x, oldY: node.y, pointerId: event.pointerId };
+    marker.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+    const move = (moveEvent) => {
+      if (!state.drag || moveEvent.pointerId !== state.drag.pointerId) return;
+      if (Math.hypot(moveEvent.clientX - event.clientX, moveEvent.clientY - event.clientY) < 4) return;
+      const point = pointPercent(ui.lines, moveEvent.clientX, moveEvent.clientY);
+      node.x = Math.max(0, Math.min(100, point.x));
+      node.y = Math.max(0, Math.min(100, point.y));
+      mapFrame.schedule();
+    };
     const up = async (upEvent) => {
       if (!state.drag || upEvent.pointerId !== state.drag.pointerId) return;
       document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
-      const drag = state.drag; state.drag = null; mapFrame.cancel(); drawMap();
-      try { await api.updateNode(drag.node.id, nodePayload(drag.node)); showProperties(drag.node); showToast('Позиция сохранена', 'success'); }
+      document.removeEventListener('pointercancel', up);
+      const drag = state.drag;
+      state.drag = null;
+      if (upEvent.type === 'pointercancel') {
+        mapFrame.cancel();
+        node.x = drag.oldX;
+        node.y = drag.oldY;
+        drawMap();
+        return;
+      }
+      if (drag.node.x === drag.oldX && drag.node.y === drag.oldY) return;
+      mapFrame.cancel();
+      state.selected = drag.node;
+      drawMap();
+      try { await api.updateNode(drag.node.id, nodePayload(drag.node)); if (state.selected === drag.node) showProperties(drag.node); showToast('Позиция сохранена', 'success'); }
       catch (error) { drag.node.x = drag.oldX; drag.node.y = drag.oldY; drawMap(); showToast(getErrorMessage(error)); }
     };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   }));
-}
-
-async function createEdge(nodeA, nodeB) {
-  if (state.edgePending) return;
-  state.edgePending = true;
-  const edgeMode = document.querySelector('input[name="mode"][value="add-edge"]');
-  edgeMode.disabled = true;
-  try {
-    const weight = nodeA.floorId === nodeB.floorId ? Math.hypot(nodeA.x - nodeB.x, nodeA.y - nodeB.y) : 50;
-    const edge = await api.createEdge({ nodeAId: nodeA.id, nodeBId: nodeB.id, weight, kind: nodeA.floorId === nodeB.floorId ? 'walk' : nodeA.type });
-    data.edges.push(edge); drawMap(); showToast('Ребро создано', 'success');
-  } catch (error) {
-    showToast(getErrorMessage(error));
-  } finally {
-    state.edgePending = false;
-    edgeMode.disabled = false;
-  }
 }
 
 function setupCanvas() {
   ui.lines.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    if (state.mode === 'select' && event.target !== ui.lines) return;
     const point = pointPercent(ui.lines, event.clientX, event.clientY);
     const node = findNodeAt(data.nodes, state.floor, point.x, point.y);
     if (state.mode === 'add-node') {
       state.tempPosition = point;
       document.getElementById('new-node-x').value = point.x.toFixed(2); document.getElementById('new-node-y').value = point.y.toFixed(2);
       nodeDialog.open(document.getElementById('new-node-name'));
-    } else if (state.mode === 'add-edge' && node) onMarkerSelect(node);
+    } else if (state.mode === 'add-edge' && node && event.target === ui.lines) onMarkerSelect(node);
     else if (state.mode === 'select' && !node) { state.selected = null; ui.properties.hidden = true; drawMap(); }
   });
-  ui.lines.addEventListener('pointermove', (event) => {
-    if (state.mode !== 'add-edge' || !state.linking) return;
-    state.pointer = pointPercent(ui.lines, event.clientX, event.clientY);
-    mapFrame.schedule();
+  ui.wrapper.addEventListener('pointermove', (event) => {
+    if (!ui.preview || event.pointerType === 'touch') return;
+    const point = pointPercent(ui.lines, event.clientX, event.clientY);
+    ui.preview.setAttribute('x2', `${point.x}%`);
+    ui.preview.setAttribute('y2', `${point.y}%`);
   });
 }
 
 function setupForms() {
   document.getElementById('admin-node-search').addEventListener('input', renderNodeList);
   document.getElementById('btn-add-node-form').addEventListener('click', () => { state.tempPosition = null; document.getElementById('new-node-x').value = ''; document.getElementById('new-node-y').value = ''; nodeDialog.open(document.getElementById('new-node-name')); });
-  document.querySelectorAll('input[name="mode"]').forEach((radio) => radio.addEventListener('change', (event) => { state.mode = event.target.value; state.selected = null; state.linking = null; state.pointer = null; ui.properties.hidden = true; drawMap(); }));
+  document.getElementById('close-properties').addEventListener('click', () => {
+    state.selected = null;
+    ui.properties.hidden = true;
+    drawMap();
+    document.getElementById('admin-node-search').focus();
+  });
+  document.querySelectorAll('input[name="mode"]').forEach((radio) => radio.addEventListener('change', () => {
+    setMode(radio.checked ? radio.value : 'select');
+    if (drawer.mobile && state.mode !== 'select') drawer.close();
+  }));
   document.querySelectorAll('.floor-btn').forEach((button) => button.addEventListener('click', () => {
     state.floor = Number(button.dataset.floor);
     document.querySelectorAll('.floor-btn').forEach((item) => { const active = item === button; item.classList.toggle('active', active); item.setAttribute('aria-pressed', String(active)); });
     const floor = data.floors.find((item) => item.number === state.floor);
     if (floor) updateFloorImage({ wrapper: ui.wrapper, image: ui.image, src: floor.imagePath, alt: `План ${floor.name}` });
-    state.selected = null; state.linking = null; state.pointer = null; ui.properties.hidden = true; edgeEditor?.reset(); panzoom.reset(); draw();
+    state.selected = null;
+    ui.properties.hidden = true;
+    if (state.mode !== 'add-edge') edgeEditor?.reset();
+    panzoom.reset();
+    draw();
   }));
   document.getElementById('node-type').addEventListener('change', (event) => updateInputMode(event.target.value, document.getElementById('node-name'), nodeSelect)); document.getElementById('new-node-type').addEventListener('change', (event) => updateInputMode(event.target.value, document.getElementById('new-node-name'), newNodeSelect));
   ui.nodeForm.addEventListener('submit', async (event) => {
@@ -177,24 +200,46 @@ function setupForms() {
       catch (error) { showToast(getErrorMessage(error)); }
     }, 'Создаём…');
   });
-  document.getElementById('tab-btn-graph').addEventListener('click', () => switchTab('graph')); document.getElementById('tab-btn-specs').addEventListener('click', () => switchTab('specs'));
 }
 
-function switchTab(tab, moveFocus = false) {
-  const graph = tab === 'graph';
-  const graphButton = document.getElementById('tab-btn-graph'); const specsButton = document.getElementById('tab-btn-specs');
-  document.getElementById('tab-graph').hidden = !graph; document.getElementById('tab-specs').hidden = graph;
-  graphButton.classList.toggle('active', graph); graphButton.setAttribute('aria-selected', String(graph)); graphButton.tabIndex = graph ? 0 : -1;
-  specsButton.classList.toggle('active', !graph); specsButton.setAttribute('aria-selected', String(!graph)); specsButton.tabIndex = graph ? -1 : 0;
-  if (moveFocus) (graph ? graphButton : specsButton).focus();
+function setMode(mode) {
+  state.mode = mode;
+  state.selected = null;
+  ui.properties.hidden = true;
+  document.querySelector('input[value="select"]').checked = mode !== 'add-node';
+  drawMap();
 }
 
-function setupTabKeyboard() {
-  const tabs = document.querySelector('.admin-tabs');
-  tabs.addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    event.preventDefault();
-    switchTab(document.getElementById('tab-graph').hidden ? 'graph' : 'specs', true);
+const tabs = [...document.querySelectorAll('.admin-tabs [role="tab"]')];
+
+function switchTab(tab) {
+  const active = document.getElementById(`tab-btn-${tab}`);
+  if (active.getAttribute('aria-selected') === 'true' && state.mode === 'select') return;
+  if (state.mode === 'add-edge') edgeEditor.finishPicking();
+  for (const button of tabs) {
+    const current = button === active;
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !current;
+    button.classList.toggle('active', current);
+    button.setAttribute('aria-selected', String(current));
+    button.tabIndex = current ? 0 : -1;
+  }
+  if (tab !== 'edges') edgeEditor.reset();
+  setMode('select');
+  document.getElementById('app-sidebar').scrollTop = 0;
+}
+
+function setupTabs() {
+  tabs.forEach((button, index) => {
+    button.tabIndex = index === 0 ? 0 : -1;
+    button.addEventListener('click', () => switchTab(button.id.slice('tab-btn-'.length)));
+    button.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[next].click();
+      tabs[next].focus();
+    });
   });
 }
 
@@ -207,16 +252,26 @@ async function init() {
     state.floor = floors[0].number;
     const floorControls = document.querySelector('.floor-controls'); floorControls.replaceChildren();
     floors.forEach((floor) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'floor-btn'; button.dataset.floor = String(floor.number); button.textContent = String(floor.number); button.setAttribute('aria-label', floor.name); floorControls.append(button); });
-    setupCanvas(); setupForms(); setupTabKeyboard();
+    setupCanvas(); setupForms(); setupTabs();
     panzoom = createPanzoom({ container: document.getElementById('map-container'), wrapper: ui.wrapper, markers: ui.markers, lines: ui.lines, admin: true });
-    edgeEditor = setupEdgeEditor({ api, data, getFloor: () => state.floor, onChanged: draw });
+    edgeEditor = setupEdgeEditor({
+      api, data, getFloor: () => state.floor, onChanged: draw, drawer,
+      onPreview: (connection) => {
+        if (!connection && !state.connection) return;
+        state.mode = connection?.picking ? 'add-edge' : 'select';
+        state.connection = connection;
+        drawMap();
+      },
+    });
     specialistEditor = setupSpecialists({ api, data, nodeSelects: [nodeSelect, newNodeSelect], onChanged: draw });
-    setupAdminAuth({ onAuthenticated: drawer.open });
     updateInputMode('select', document.getElementById('node-name'), nodeSelect);
     updateInputMode('cabinet', document.getElementById('new-node-name'), newNodeSelect);
-    switchTab('graph');
-    document.querySelector('.floor-btn')?.click(); draw();
+    document.querySelector('.floor-btn')?.click();
+    drawer.open();
   } catch (error) { showError('Редактор временно недоступен', getErrorMessage(error)); } finally { stopLoading(); }
 }
 
-init();
+setupAdminAuth({ onAuthenticated: () => {
+  if (panzoom) drawer.open();
+  else init();
+} });

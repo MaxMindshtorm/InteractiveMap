@@ -12,35 +12,41 @@
   <div class="app-shell" id="app-container">
     <aside class="sidebar public-sidebar" id="app-sidebar" aria-label="Навигация по клинике">
       <div class="brand-block">
-        <div class="brand-mark" aria-hidden="true">+</div>
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></div>
         <div><strong>Лайт</strong><span>Навигация по клинике</span></div>
       </div>
-      <div class="sidebar-divider"></div>
 
       <section class="search-section" aria-labelledby="search-heading">
-        <h1 id="search-heading" class="sr-only">Поиск кабинета</h1>
-        <label class="origin-control" for="origin-select">Где я нахожусь?
-          <select id="origin-select"><option value="">Выберите начальную точку</option></select>
-        </label>
-        <p id="origin-status" class="muted small" role="status"></p>
-        <div class="search-box">
-          <label class="sr-only" for="destination-input">Куда вам нужно?</label>
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="destination-input" type="search" placeholder="Куда вам нужно?" autocomplete="off"
-            role="combobox" aria-expanded="false" aria-controls="autocomplete-list" aria-autocomplete="list">
-          <div id="autocomplete-list" class="autocomplete-items" role="listbox"></div>
+        <h1 id="search-heading">Построить маршрут</h1>
+        <div class="route-fields">
+          <div class="route-field">
+            <label for="origin-select">Откуда</label>
+            <select id="origin-select" aria-describedby="origin-status"><option value="">Выберите место</option></select>
+          </div>
+          <div class="route-field search-box">
+            <label for="destination-input">Куда</label>
+            <input id="destination-input" type="search" placeholder="Кабинет или врач" autocomplete="off" disabled
+              role="combobox" aria-expanded="false" aria-controls="autocomplete-list" aria-autocomplete="list">
+            <button type="button" class="icon-button" id="clear-destination" aria-label="Очистить назначение и маршрут" hidden><span class="icon-close" aria-hidden="true"></span></button>
+            <div id="autocomplete-list" class="autocomplete-items" role="listbox" aria-label="Результаты поиска"></div>
+          </div>
         </div>
-        <label class="accessibility-chip" for="accessible-toggle">
+        <p id="origin-status" class="muted small" role="status"></p>
+        <label class="switch-row" for="accessible-toggle">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h6v-5h5V9h5V5M3 3l18 18"/></svg>
+          Без лестниц
           <input type="checkbox" id="accessible-toggle" role="switch" aria-checked="false">
-          <span class="chip-icon" aria-hidden="true">♿︎</span>
-          <span>Без лестниц</span>
         </label>
+      </section>
+
+      <section id="floor-directory" aria-labelledby="directory-title">
+        <div class="section-heading"><h2 id="directory-title"></h2><span id="directory-count"></span></div>
+        <ul id="directory-list"></ul>
       </section>
 
       <section class="destination-card" id="destination-info" hidden aria-live="polite">
         <div class="category-bar" aria-hidden="true"></div>
         <div>
-          <p class="eyebrow">Пункт назначения</p>
           <p id="dest-category-label" class="category-label"></p>
           <h2 id="dest-cabinet-name"></h2>
           <p id="dest-doctor-name" class="muted"></p>
@@ -49,14 +55,15 @@
       </section>
 
       <section class="route-card" id="route-info" hidden aria-live="polite" aria-busy="false">
-        <div class="section-heading"><h2>Ваш маршрут</h2><span id="route-status" class="status-text"></span></div>
+        <div class="section-heading"><h2>Ваш маршрут</h2><button class="map-link" id="show-map" type="button">К карте</button></div>
         <ol id="route-steps" class="route-timeline"></ol>
       </section>
     </aside>
 
-    <button id="sidebar-toggle" class="round-icon-button sidebar-toggle" type="button"
-      aria-label="Открыть меню" aria-expanded="true">
-      <span class="icon-menu" aria-hidden="true">☰</span><span class="icon-close" aria-hidden="true">×</span>
+    <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-label="Открыть меню" aria-expanded="true">
+      <svg class="icon-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <span class="icon-close" aria-hidden="true"></span>
+      <span class="menu-label">Маршрут</span>
     </button>
     <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
@@ -64,9 +71,9 @@
       <div class="floor-controls" role="group" aria-label="Выбор этажа">
       </div>
       <div class="zoom-controls" role="group" aria-label="Масштаб карты">
-        <button type="button" data-zoom="in" aria-label="Увеличить карту">+</button>
-        <button type="button" data-zoom="reset" aria-label="Сбросить масштаб">⌂</button>
-        <button type="button" data-zoom="out" aria-label="Уменьшить карту">−</button>
+        <button type="button" data-zoom="in" aria-label="Увеличить карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button type="button" data-zoom="reset" aria-label="Сбросить масштаб"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
+        <button type="button" data-zoom="out" aria-label="Уменьшить карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
       </div>
       <div class="map-container" id="map-container">
         <div class="map-wrapper" id="map-wrapper">
