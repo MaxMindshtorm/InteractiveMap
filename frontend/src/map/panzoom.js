@@ -10,14 +10,14 @@ export function createPanzoom(options) {
   const render = () => {
     wrapper.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
     const markerScale = getMarkerScale(scale, mobile);
-    markers.querySelectorAll('.marker-pin, .marker-dot').forEach((marker) => { marker.style.setProperty('--marker-scale', markerScale); });
+    markers.style.setProperty('--marker-scale', String(markerScale));
     updateStrokeScale(lines, scale, admin ? 2 : 4);
     onChange({ scale, panX, panY });
   };
   const zoom = (factor) => { scale = clamp(scale * factor); render(); };
   const reset = () => { scale = 1; panX = 0; panY = 0; render(); };
   const onPointerDown = (event) => {
-    if (event.target.closest('.interactive-marker')) return;
+    if (event.target.closest('.interactive-marker, .admin-edge-line, [role="button"]')) return;
     if (event.pointerType !== 'touch' && (admin ? event.button !== 2 : event.button !== 0 && event.button !== 2)) return;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 2) { const points = [...pointers.values()]; pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y); pinchScale = scale; pointerId = null; }

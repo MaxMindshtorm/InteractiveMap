@@ -51,5 +51,13 @@ func CalculateRoute(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
+	if c.Query("format") == "ids" {
+		ids := make([]uuid.UUID, len(path))
+		for i, node := range path {
+			ids[i] = node.ID
+		}
+		c.JSON(http.StatusOK, ids)
+		return
+	}
 	c.JSON(http.StatusOK, path)
 }

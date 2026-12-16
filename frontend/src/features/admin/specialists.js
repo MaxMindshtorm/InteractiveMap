@@ -11,8 +11,8 @@ export function setupSpecialists({ api, data, nodeSelects, onChanged }) {
     clear(list);
     data.specialists.forEach((specialist) => {
       const item = element('li', 'entity-item'); const details = element('button', 'entity-main'); details.type = 'button'; details.textContent = `${cabinetName(specialist.nodeId)} — ${specialist.lastName} ${specialist.firstName} ${specialist.middleName} · ${specialist.specialty}`;
-      details.addEventListener('click', () => { id.value = specialist.id; cabinet.value = specialist.nodeId; last.value = specialist.lastName; first.value = specialist.firstName; middle.value = specialist.middleName; specialty.value = specialist.specialty; cancel.hidden = false; });
-      const remove = element('button', 'icon-button danger'); remove.type = 'button'; remove.setAttribute('aria-label', `Удалить специалиста ${cabinetName(specialist.nodeId)}`); remove.textContent = '×';
+      details.addEventListener('click', () => { id.value = specialist.id; cabinet.value = specialist.nodeId; last.value = specialist.lastName; first.value = specialist.firstName; middle.value = specialist.middleName; specialty.value = specialist.specialty; cancel.hidden = false; last.focus(); });
+      const remove = element('button', 'icon-button danger'); remove.type = 'button'; remove.setAttribute('aria-label', `Удалить специалиста ${cabinetName(specialist.nodeId)}`); const cross = element('span', 'icon-close'); cross.setAttribute('aria-hidden', 'true'); remove.append(cross);
       remove.addEventListener('click', async () => {
         if (!window.confirm(`Удалить специалиста из кабинета ${cabinetName(specialist.nodeId)}?`)) return;
         await runPending(remove, async () => {

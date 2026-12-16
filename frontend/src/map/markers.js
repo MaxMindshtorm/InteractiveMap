@@ -23,11 +23,27 @@ function pinSvg(color, size = 28) {
   return svg;
 }
 
+function turnSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 10 10');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('marker-turn-symbol');
+  for (const [radius, color] of [[5, '#000'], [2, '#fff']]) {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', '5'); circle.setAttribute('cy', '5');
+    circle.setAttribute('r', String(radius)); circle.setAttribute('fill', color);
+    svg.append(circle);
+  }
+  return svg;
+}
+
 /** @param {object} node @param {{interactive?: boolean, selected?: boolean, kind?: string, label?: string}} [options] */
 export function createMarker(node, options = {}) {
   const { interactive = false, selected = false, kind = 'default', label = node.name } = options;
-  const className = kind === 'dot' ? 'marker-dot' : 'marker-pin';
+  const isTurn = node.type === 'turn' && (kind === 'default' || kind === 'dot');
+  const className = isTurn || kind === 'dot' ? 'marker-dot' : 'marker-pin';
   const marker = element(interactive ? 'button' : 'div', `${className}${interactive ? ' interactive-marker' : ''}`);
+  if (node.type === 'cabinet') marker.classList.add('marker-cabinet');
   marker.style.left = `${node.x}%`;
   marker.style.top = `${node.y}%`;
   marker.dataset.nodeId = node.id;
@@ -38,7 +54,11 @@ export function createMarker(node, options = {}) {
   const text = element('span', 'marker-text');
   text.textContent = label;
   marker.append(text);
-  if (kind === 'start') {
+  if (isTurn) {
+    marker.classList.add('marker-turn');
+    if (selected) marker.classList.add('marker-selected');
+    marker.append(turnSvg());
+  } else if (kind === 'start') {
     marker.classList.add('marker-start');
     marker.append(pinSvg(COLORS.accent));
     const pulse = element('span', 'marker-pulse');

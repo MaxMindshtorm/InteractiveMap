@@ -6,11 +6,13 @@
 | --- | --- |
 | `POST /api/login` | `{ "password": "..." }` → JWT, роль |
 | `GET /api/auth/session` | Проверка JWT; 204 при успехе |
+| `GET /api/map` | Данные публичной карты за один запрос. Объект с массивами `floors`, `nodes`, `specialists`, без связей, служебных ID этажей и специалистов, времени создания точек и пустых полей категорий |
 | `GET /api/floors` | Этажи: `number`, `name`, `imagePath` |
 | `GET /api/nodes` | Точки карты |
 | `GET /api/edges` | Связи карты |
 | `GET /api/specialists` | Специалисты с `nodeId` |
 | `GET /api/route?start=<uuid>&end=<uuid>&accessible=true|false` | Массив узлов маршрута; `accessible=true` исключает лестницы |
+| `GET /api/route?start=<uuid>&end=<uuid>&accessible=true&format=ids` | Упорядоченный массив UUID точек от начала до конца включительно. Данные точек берутся из `/api/map`. Параметр `accessible` работает одинаково в обоих форматах |
 | `GET /api/nodes/<uuid>/qr` | PNG QR со ссылкой на настроенный `PUBLIC_BASE_URL` |
 | `POST /api/nodes`, `PUT /api/nodes/<uuid>`, `DELETE /api/nodes/<uuid>` | Создать, обновить, удалить точку |
 | `POST /api/edges`, `PUT /api/edges/<uuid>`, `DELETE /api/edges/<uuid>` | Создать, обновить вес/активность, удалить связь |

@@ -29,12 +29,12 @@ export function renderTimeline(list, path, onStep) {
   clear(list);
   for (const step of buildTimeline(path)) {
     const item = element('li', `timeline-step timeline-${step.kind}`);
-    const marker = element('span', 'timeline-marker'); marker.setAttribute('aria-hidden', 'true'); marker.textContent = step.kind === 'transition' ? '↕' : step.kind === 'start' ? '●' : '◆';
+    const marker = element('span', 'timeline-marker'); marker.setAttribute('aria-hidden', 'true'); marker.textContent = String(list.childElementCount + 1);
     const content = element('div'); const title = element('button', 'timeline-action'); title.type = 'button'; title.textContent = step.kind === 'transition' ? `${step.label} · Показать этаж` : step.label; title.addEventListener('click', () => { list.querySelectorAll('.timeline-step').forEach((entry) => entry.classList.remove('active')); item.classList.add('active'); onStep?.(step); }); const detail = element('span', 'muted small'); detail.textContent = step.detail; content.append(title, detail); item.append(marker, content); list.append(item);
   }
 }
 
-/** @param {{api: object, startId: string|null, endId: string|null, accessible: boolean, region: HTMLElement, onSuccess: Function, onError: Function}} options */
+/** @param {{api: object, nodes: Map<string, object>, startId: string|null, endId: string|null, accessible: () => boolean, region: HTMLElement, onSuccess: Function, onError: Function}} options */
 export function createRouteController(options) {
   let controller = null; let requestId = 0;
   return {
@@ -43,9 +43,11 @@ export function createRouteController(options) {
       controller?.abort(); controller = new AbortController(); const currentRequest = ++requestId;
       setBusy(options.region, true);
       try {
-        const path = await options.api.getRoute(options.startId, options.endId, options.accessible(), controller.signal);
+        const ids = await options.api.getRouteIds(options.startId, options.endId, options.accessible(), controller.signal);
         if (currentRequest !== requestId) return;
-        if (!Array.isArray(path) || path.length === 0) throw new Error('Маршрут не найден.');
+        if (!Array.isArray(ids) || !ids.length) throw new Error('Маршрут не найден.');
+        const path = ids.map((id) => options.nodes.get(id));
+        if (path.some((node) => !node)) throw new Error('Карта изменилась. Обновите страницу, чтобы построить маршрут.');
         options.onSuccess(path);
       } catch (error) {
         if (error.name === 'AbortError' || currentRequest !== requestId) return;

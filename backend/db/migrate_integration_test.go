@@ -88,11 +88,14 @@ func TestMigrationLegacyUpgradeAndRollback(t *testing.T) {
 			t.Fatalf("portal conflict code = %v", err)
 		}
 	}
-	if err := RollbackLast(database); err != nil {
+	var steps int64
+	if err := database.Table("schema_migrations").Where("version > ?", "001_base.sql").Count(&steps).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := RollbackLast(database); err != nil {
-		t.Fatal(err)
+	for range steps {
+		if err := RollbackLast(database); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var addedColumns int64
 	if err := database.Raw(`SELECT count(*) FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='edges' AND column_name IN ('kind','is_active')`).Scan(&addedColumns).Error; err != nil {

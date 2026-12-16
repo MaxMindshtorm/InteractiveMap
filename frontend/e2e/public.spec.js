@@ -16,6 +16,48 @@ test('QR start and same-floor destination', async ({ page }) => {
   await expect(page.locator('#route-steps')).toContainText('101');
 });
 
+test('public map loads only the directory and resolves the route by ID', async ({ page }) => {
+  const requests = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/')) requests.push(url.pathname);
+  });
+  const directory = page.waitForResponse((response) => response.url().endsWith('/api/map'));
+  await page.goto(`/?start=${start}`);
+  const data = await (await directory).json();
+  expect(data).not.toHaveProperty('edges');
+  expect(data.nodes.find((node) => node.id === start)).not.toHaveProperty('createdAt');
+  const route = page.waitForResponse((response) => response.url().includes('/api/route?'));
+  await page.locator('#directory-list').getByRole('button', { name: /101/ }).click();
+  const ids = await (await route).json();
+  expect(ids).toEqual([start, '10000000-0000-4000-8000-000000000002']);
+  await expect(page.locator('#route-steps')).toContainText('101');
+  expect(requests).toEqual(['/api/map', '/api/route']);
+  await page.locator('#clear-destination').click();
+  await expect(page.locator('#route-info')).toBeHidden();
+  await expect(page.locator('#origin-select')).toHaveValue(start);
+  await expect(page.locator('#lines-layer line')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#directory-list')).toBeVisible();
+  await expect(page.locator('#destination-input')).toHaveValue('');
+});
+
+test('phone zoom controls sit at the right center in either orientation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('.floor-btn').first()).toBeVisible();
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    const box = await page.locator('.zoom-controls').boundingBox();
+    expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(1);
+    expect(width - box.x - box.width).toBeLessThanOrEqual(20);
+    await page.locator('[data-zoom="in"]').click();
+    await expect(page.locator('#map-wrapper')).toHaveCSS('transform', /matrix\(1\.2,/);
+    await page.locator('[data-zoom="reset"]').click();
+    await expect(page.locator('#map-wrapper')).toHaveCSS('transform', /matrix\(1,/);
+  }
+});
+
 test('stairs route, stair-free elevator route and floor step', async ({ page, request }) => {
   const ordinary = await request.get(`/api/route?start=${start}&end=${destination}&accessible=false`);
   expect(ordinary.ok()).toBeTruthy();
@@ -57,6 +99,9 @@ test('mobile drawer and keyboard navigation', async ({ page }) => {
   await page.getByRole('button', { name: /Открыть меню/ }).click();
   await page.locator('#destination-input').focus();
   await page.keyboard.type('101');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#destination-input').fill('Тестов');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.locator('#route-info')).toBeVisible();

@@ -33,11 +33,12 @@ export async function request(path, options = {}) {
 }
 
 export const api = {
+  getMap: () => request('/map', { auth: false }),
   getFloors: () => request('/floors', { auth: false }),
   getNodes: () => request('/nodes', { auth: false }),
   getEdges: () => request('/edges', { auth: false }),
   getSpecialists: () => request('/specialists', { auth: false }),
-  getRoute: (start, end, accessible, signal) => request(`/route?${new URLSearchParams({ start, end, accessible: String(accessible) })}`, { auth: false, signal }),
+  getRouteIds: (start, end, accessible, signal) => request(`/route?${new URLSearchParams({ start, end, accessible: String(accessible), format: 'ids' })}`, { auth: false, signal }),
   login: (password) => request('/login', { method: 'POST', body: JSON.stringify({ password }), auth: false }),
   checkSession: () => request('/auth/session'),
   createNode: (data) => request('/nodes', { method: 'POST', body: JSON.stringify(data) }),

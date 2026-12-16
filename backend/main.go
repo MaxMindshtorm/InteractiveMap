@@ -71,6 +71,7 @@ func main() {
 	tokens := auth.Service{Secret: []byte(cfg.JWTSecret), Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience}
 	api := r.Group("/api")
 	api.POST("/login", middleware.AuditLogMiddleware(), middleware.LoginRateLimit(), handlers.Login(tokens))
+	api.GET("/map", handlers.GetMap)
 	api.GET("/floors", handlers.GetFloors)
 	api.GET("/nodes", handlers.GetNodes)
 	api.GET("/nodes/:id/qr", handlers.GenerateQR(cfg.PublicBaseURL))
