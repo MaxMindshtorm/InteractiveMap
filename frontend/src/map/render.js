@@ -63,8 +63,8 @@ export function renderPublicMarkers(layer, nodes, floor, startNode, path, onCabi
   const pathIds = new Set(path.map((node) => node.id));
   for (let i = 0; i < path.length - 1; i += 1) {
     const current = path[i]; const next = path[i + 1];
-    if (current.floorId === floor && next.floorId !== floor) {
-      const direction = next.floorId > current.floorId ? '↑' : '↓';
+    if (Number(current.floorId) === Number(floor) && Number(next.floorId) !== Number(floor)) {
+      const direction = Number(next.floorId) > Number(current.floorId) ? '↑' : '↓';
       const method = next.type === 'elevator' || current.type === 'elevator' ? 'лифт' : 'лестница';
       const marker = createTransitionMarker(current, `${direction} ${next.floorId} этаж · ${method}`);
       layer.append(marker);

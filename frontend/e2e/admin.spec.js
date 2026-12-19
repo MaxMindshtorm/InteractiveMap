@@ -7,6 +7,7 @@ const cabinet = '10000000-0000-4000-8000-000000000002';
 
 async function login(page) {
   await page.goto('/admin');
+  await page.locator('#login-name').fill(process.env.E2E_ADMIN_NAME);
   await page.locator('#login-password').fill(process.env.E2E_ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page.locator('#auth-overlay')).toBeHidden();
@@ -14,9 +15,10 @@ async function login(page) {
 
 test('admin login, logout and critical accessibility', async ({ page }) => {
   await page.goto('/admin');
-  await expect(page.locator('#login-password')).toBeFocused();
+  await expect(page.locator('#login-name')).toBeFocused();
   let results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter((item) => item.impact === 'critical')).toEqual([]);
+  await page.locator('#login-name').fill(process.env.E2E_ADMIN_NAME);
   await page.locator('#login-password').fill(process.env.E2E_ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page.locator('#auth-overlay')).toBeHidden();
@@ -26,7 +28,7 @@ test('admin login, logout and critical accessibility', async ({ page }) => {
   await expect(page.locator('#app-sidebar')).toHaveCSS('margin-left', '-360px');
   await page.locator('#sidebar-toggle').click();
   await expect(page.locator('#app-sidebar')).toHaveCSS('margin-left', '0px');
-  await page.getByRole('button', { name: 'Выйти' }).click();
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await expect(page.locator('#auth-overlay')).toBeVisible();
 });
 
@@ -143,6 +145,7 @@ test('expired token is rejected and login remains available', async ({ page, req
   await page.addInitScript((expired) => sessionStorage.setItem('adminToken', expired), token);
   await page.goto('/admin');
   await expect(page.locator('#auth-overlay')).toBeVisible();
+  await page.locator('#login-name').fill(process.env.E2E_ADMIN_NAME);
   await page.locator('#login-password').fill(process.env.E2E_ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page.locator('#auth-overlay')).toBeHidden();
@@ -173,6 +176,8 @@ test('edge form creates, edits and deletes a same-floor connection', async ({ pa
     await page.locator('#admin-edge-list').getByRole('button', { name: /E2E коридор/ }).click();
     await page.locator('#edge-weight').fill('4');
     await page.locator('#edge-active').uncheck();
+    await expect(page.locator('#edge-state')).toHaveText('Связь закрыта');
+    await expect(page.locator('#edge-hint')).toBeVisible();
     await page.locator('#edge-form button[type="submit"]').click();
     await expect(page.locator('#admin-edge-list')).toContainText('вес 4 · закрыта');
     await page.locator('#admin-edge-list').getByRole('button', { name: /E2E коридор/ }).click();
@@ -279,10 +284,36 @@ test('picking endpoints on mobile previews a connection before saving', async ({
   expect(writes).toEqual([]);
 });
 
+test('login binds the password to one name', async ({ request }) => {
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  expect((await request.post('/api/login', { data: { password } })).status()).toBe(400);
+  const wrong = await request.post('/api/login', { data: { name: 'absent-user', password } });
+  expect(wrong.status()).toBe(401);
+  const invalid = await request.post('/api/login', { data: { name: process.env.E2E_ADMIN_NAME, password: 'incorrect' } });
+  expect(invalid.status()).toBe(401);
+  expect(await wrong.json()).toEqual(await invalid.json());
+});
+
+test('logout everywhere revokes both sessions and allows a new login', async ({ page, context, request }) => {
+  await login(page);
+  const other = await context.newPage();
+  await login(other);
+  const firstToken = await page.evaluate(() => sessionStorage.getItem('adminToken'));
+  await page.locator('#logout-all-button').click();
+  await expect(page.locator('#auth-message')).toContainText('на всех устройствах');
+  expect(await page.evaluate(() => sessionStorage.getItem('adminToken'))).toBeNull();
+  const headers = { Authorization: `Bearer ${firstToken}` };
+  expect((await request.get('/api/auth/session', { headers })).status()).toBe(401);
+  await other.reload();
+  await expect(other.locator('#auth-message')).toContainText('Сессия истекла');
+  expect(await other.evaluate(() => sessionStorage.getItem('adminToken'))).toBeNull();
+  await login(other);
+});
+
 test('wrong password and login rate limit', async ({ request }) => {
   let blocked = false;
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    const response = await request.post('/api/login', { data: { password: 'incorrect-password' } });
+    const response = await request.post('/api/login', { data: { name: process.env.E2E_ADMIN_NAME, password: 'incorrect-password' } });
     expect([401, 429]).toContain(response.status());
     if (response.status() === 429) { blocked = true; break; }
   }

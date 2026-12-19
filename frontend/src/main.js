@@ -23,6 +23,7 @@ const elements = {
   markers: document.getElementById('markers-layer'),
   route: document.getElementById('route-info'),
   routeList: document.getElementById('route-steps'),
+  weight: document.getElementById('route-weight'),
   destination: document.getElementById('destination-info'),
   origin: document.getElementById('origin-select'),
   status: document.getElementById('origin-status'),
@@ -91,6 +92,7 @@ function clearRoute() {
   state.path = [];
   clearDestinationCookie();
   elements.routeList.replaceChildren();
+  elements.weight.textContent = '';
   hide(elements.route);
   hide(elements.destination);
   showDirectory();
@@ -110,7 +112,10 @@ function chooseDestination(node) {
     return;
   }
   routeController.calculate();
-  if (drawer.mobile) drawer.close();
+  if (drawer.mobile) {
+    if (state.startId === state.endId) drawer.open();
+    else drawer.close();
+  }
 }
 
 const routeController = createRouteController({
@@ -120,9 +125,10 @@ const routeController = createRouteController({
   get endId() { return state.endId; },
   accessible: () => document.getElementById('accessible-toggle').checked,
   region: elements.route,
-  onSuccess: (path) => {
+  onSuccess: (path, totalWeight) => {
     state.path = path;
     setDestinationCookie(state.endId);
+    elements.weight.textContent = `Сумма весов — ${totalWeight.toLocaleString('ru-RU', { maximumSignificantDigits: 12 })}`;
     show(elements.route);
     renderTimeline(elements.routeList, path, (step) => {
       switchFloor(step.node.floorId);
@@ -144,7 +150,11 @@ async function init() {
   try {
     data = await api.getMap();
     const { floors, nodes, specialists } = data;
-    for (const node of nodes) nodesById.set(node.id, node);
+    for (const floor of floors) floor.number = Number(floor.number);
+    for (const node of nodes) {
+      node.floorId = Number(node.floorId);
+      nodesById.set(node.id, node);
+    }
     state.search = createSearchIndex(nodes, specialists);
     if (!floors.length) throw new Error('Нет доступных этажей.');
     state.floor = floors[0].number;
@@ -203,7 +213,7 @@ async function init() {
     switchFloor(state.floor);
     panzoom.render();
     const saved = getDestinationCookie();
-    if (saved && nodesById.has(saved) && saved !== state.startId) {
+    if (saved && nodesById.has(saved)) {
       state.endId = saved;
       elements.input.value = nodesById.get(saved).name;
       show(elements.clear);

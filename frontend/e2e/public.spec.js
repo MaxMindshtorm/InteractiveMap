@@ -29,7 +29,8 @@ test('public map loads only the directory and resolves the route by ID', async (
   expect(data.nodes.find((node) => node.id === start)).not.toHaveProperty('createdAt');
   const route = page.waitForResponse((response) => response.url().includes('/api/route?'));
   await page.locator('#directory-list').getByRole('button', { name: /101/ }).click();
-  const ids = await (await route).json();
+  const { ids, totalWeight } = await (await route).json();
+  expect(totalWeight).toBe(1);
   expect(ids).toEqual([start, '10000000-0000-4000-8000-000000000002']);
   await expect(page.locator('#route-steps')).toContainText('101');
   expect(requests).toEqual(['/api/map', '/api/route']);
@@ -69,10 +70,12 @@ test('stairs route, stair-free elevator route and floor step', async ({ page, re
   await page.goto(`/?start=${start}`);
   await chooseDestination(page, '201');
   await expect(page.locator('#route-steps')).toContainText('Лестница');
+  await expect(page.locator('#route-weight')).toContainText('Сумма весов — 3');
   await page.getByRole('button', { name: /Показать этаж/ }).click();
   await expect(page.locator('.floor-btn[data-floor="2"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#accessible-toggle').check();
   await expect(page.locator('#route-steps')).toContainText('лифте');
+  await expect(page.locator('#route-weight')).toContainText('Сумма весов — 6');
 });
 
 test('invalid and missing origin require explicit choice', async ({ page }) => {
@@ -112,4 +115,29 @@ test('public flow has no critical axe findings', async ({ page }) => {
   await chooseDestination(page, '101');
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter((item) => item.impact === 'critical')).toEqual([]);
+});
+
+test('same endpoints finish locally and do not request a route', async ({ page }) => {
+  const requests = [];
+  page.on('request', (req) => { if (req.url().includes('/api/route?')) requests.push(req.url()); });
+  await page.goto(`/?start=${start}`);
+  await chooseDestination(page, 'Старт');
+  await expect(page.locator('#route-steps li')).toHaveCount(1);
+  await expect(page.locator('#route-steps')).toContainText('Вы уже здесь');
+  await expect(page.locator('#route-weight')).toContainText('Сумма весов — 0');
+  expect(requests).toEqual([]);
+});
+
+test('stairs endpoints are distinguished from disconnected destinations', async ({ page, request }) => {
+  const stairs = '10000000-0000-4000-8000-000000000003';
+  const response = await request.get(`/api/route?start=${start}&end=${stairs}&accessible=true`);
+  expect(response.status()).toBe(422);
+  expect((await response.json()).error).toContain('на лестнице');
+  const ids = await request.get(`/api/route?start=${start}&end=${stairs}&format=ids`);
+  expect(await ids.json()).toEqual([start, stairs]);
+  await page.goto(`/?start=${stairs}`);
+  await page.locator('#accessible-toggle').check();
+  await chooseDestination(page, '201');
+  await expect(page.locator('#toast-region')).toContainText('на лестнице');
+  await expect(page.locator('#route-info')).toBeHidden();
 });

@@ -12,6 +12,11 @@ import (
 	"github.com/google/uuid"
 )
 
+var (
+	ErrStairsEndpoint = errors.New("stairs excluded from route")
+	ErrNoPath         = errors.New("no path found")
+)
+
 type item struct {
 	id       uuid.UUID
 	distance float64
@@ -39,7 +44,7 @@ type neighbor struct {
 	weight float64
 }
 
-func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.Edge, startID, endID uuid.UUID, stairFree bool) ([]models.Node, error) {
+func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.Edge, startID, endID uuid.UUID, stairFree bool) ([]models.Node, float64, error) {
 	byID := make(map[uuid.UUID]models.Node, len(nodes))
 	adj := make(map[uuid.UUID][]neighbor, len(nodes))
 	for _, node := range nodes {
@@ -47,31 +52,31 @@ func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.E
 		adj[node.ID] = nil
 	}
 	if _, ok := byID[startID]; !ok {
-		return nil, errors.New("start node not found")
+		return nil, 0, errors.New("start node not found")
 	}
 	if _, ok := byID[endID]; !ok {
-		return nil, errors.New("end node not found")
+		return nil, 0, errors.New("end node not found")
 	}
 	if stairFree && (byID[startID].Type == "stairs" || byID[endID].Type == "stairs") {
-		return nil, errors.New("stairs excluded from route")
+		return nil, 0, ErrStairsEndpoint
 	}
 	seen := make(map[[2]uuid.UUID]bool, len(edges))
 	for _, edge := range edges {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if edge.NodeAID == edge.NodeBID {
-			return nil, errors.New("self edge")
+			return nil, 0, errors.New("self edge")
 		}
 		if edge.Weight <= 0 || math.IsNaN(edge.Weight) || math.IsInf(edge.Weight, 0) {
-			return nil, errors.New("invalid edge weight")
+			return nil, 0, errors.New("invalid edge weight")
 		}
 		key := [2]uuid.UUID{edge.NodeAID, edge.NodeBID}
 		if key[0].String() > key[1].String() {
 			key[0], key[1] = key[1], key[0]
 		}
 		if seen[key] {
-			return nil, errors.New("duplicate edge")
+			return nil, 0, errors.New("duplicate edge")
 		}
 		seen[key] = true
 		if !edge.IsActive {
@@ -80,7 +85,7 @@ func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.E
 		a, okA := byID[edge.NodeAID]
 		b, okB := byID[edge.NodeBID]
 		if !okA || !okB {
-			return nil, errors.New("edge endpoint not found")
+			return nil, 0, errors.New("edge endpoint not found")
 		}
 		if stairFree && (edge.Kind == "stairs" || a.Type == "stairs" || b.Type == "stairs") {
 			continue
@@ -97,7 +102,7 @@ func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.E
 	heap.Init(&queue)
 	for queue.Len() > 0 {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		current := heap.Pop(&queue).(item)
 		if current.distance != dist[current.id] {
@@ -117,7 +122,7 @@ func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.E
 		}
 	}
 	if _, ok := dist[endID]; !ok {
-		return nil, errors.New("no path found")
+		return nil, 0, ErrNoPath
 	}
 	ids := []uuid.UUID{endID}
 	for ids[len(ids)-1] != startID {
@@ -127,5 +132,5 @@ func FindShortestPath(ctx context.Context, nodes []models.Node, edges []models.E
 	for i, id := range ids {
 		path[len(ids)-1-i] = byID[id]
 	}
-	return path, nil
+	return path, dist[endID], nil
 }

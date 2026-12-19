@@ -1,18 +1,20 @@
 # HTTP API
 
-Все JSON-запросы используют `Content-Type: application/json`. Для mutation-запросов нужен `Authorization: Bearer <token>`. Ошибки имеют вид `{ "error": "..." }`. Возможные коды: 400 некорректные данные, 401 недействительный токен, 404 отсутствующий объект или путь, 409 конфликт, 429 лимит входа, 500 внутренняя ошибка. Ответы содержат `X-Request-ID`.
+Все JSON-запросы используют `Content-Type: application/json`. Для изменения данных и завершения всех сеансов нужен `Authorization: Bearer <token>`. Ошибки имеют вид `{ "error": "..." }`. Возможные коды: 400 некорректные данные, 401 недействительный токен, 404 отсутствующий объект или путь, 409 конфликт, 422 лестница на старте или финише в режиме без лестниц, 429 лимит входа, 500 внутренняя ошибка. Ответы содержат `X-Request-ID`.
 
 | Метод и путь | Назначение |
 | --- | --- |
-| `POST /api/login` | `{ "password": "..." }` → JWT, роль |
-| `GET /api/auth/session` | Проверка JWT; 204 при успехе |
+| `POST /api/login` | `{ "name": "...", "password": "..." }` → JWT и роль. Имя учитывает регистр. Неполные данные дают 400, неверная пара даёт 401 |
+| `GET /api/auth/session` | Проверка подписи, срока, роли и версии JWT. При успехе 204 |
+| `POST /api/auth/logout-all` | По Bearer-токену увеличивает версию учётных данных текущего администратора. Без тела запроса. При успехе 204, повторное использование старого JWT даёт 401 |
 | `GET /api/map` | Данные публичной карты за один запрос. Объект с массивами `floors`, `nodes`, `specialists`, без связей, служебных ID этажей и специалистов, времени создания точек и пустых полей категорий |
 | `GET /api/floors` | Этажи: `number`, `name`, `imagePath` |
 | `GET /api/nodes` | Точки карты |
 | `GET /api/edges` | Связи карты |
 | `GET /api/specialists` | Специалисты с `nodeId` |
-| `GET /api/route?start=<uuid>&end=<uuid>&accessible=true|false` | Массив узлов маршрута; `accessible=true` исключает лестницы |
-| `GET /api/route?start=<uuid>&end=<uuid>&accessible=true&format=ids` | Упорядоченный массив UUID точек от начала до конца включительно. Данные точек берутся из `/api/map`. Параметр `accessible` работает одинаково в обоих форматах |
+| `GET /api/route?start=<uuid>&end=<uuid>&accessible=true` | Массив узлов маршрута; `accessible=true` исключает лестницы |
+| `GET /api/route?start=<uuid>&end=<uuid>&accessible=true&format=ids` | Упорядоченный массив UUID точек от начала до конца включительно. Данные точек берутся из `/api/map`. Параметр `accessible` работает одинаково во всех форматах |
+| `GET /api/route?start=<uuid>&end=<uuid>&accessible=false&format=summary` | `{ "ids": ["…", "…"], "totalWeight": 3 }`. Сумма весов указана в условных единицах. Без `format` возвращаются полные точки. Если допустимого пути нет, сервер отвечает 404 |
 | `GET /api/nodes/<uuid>/qr` | PNG QR со ссылкой на настроенный `PUBLIC_BASE_URL` |
 | `POST /api/nodes`, `PUT /api/nodes/<uuid>`, `DELETE /api/nodes/<uuid>` | Создать, обновить, удалить точку |
 | `POST /api/edges`, `PUT /api/edges/<uuid>`, `DELETE /api/edges/<uuid>` | Создать, обновить вес/активность, удалить связь |

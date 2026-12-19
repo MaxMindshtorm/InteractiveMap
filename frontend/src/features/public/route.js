@@ -6,16 +6,16 @@ import { setBusy } from '../../ui/loading.js';
 export function buildTimeline(path) {
   if (!path.length) return [];
   if (path.length === 1) {
-    return [{ kind: 'finish', node: path[0], label: `Вы на месте · ${path[0].name}`, detail: `${path[0].floorId} этаж` }];
+    return [{ kind: 'finish', node: path[0], label: `Вы уже здесь · ${path[0].name}`, detail: `${path[0].floorId} этаж` }];
   }
   const steps = [{ kind: 'start', node: path[0], label: `Начало · ${path[0].name}`, detail: `${path[0].floorId} этаж` }];
-  for (let index = 1; index < path.length; index += 1) {
+  for (let index = 1; index < path.length - 1; index += 1) {
     const previous = path[index - 1]; const current = path[index];
-    if (previous.floorId !== current.floorId) {
-      const direction = current.floorId > previous.floorId ? 'Поднимитесь' : 'Спуститесь';
+    if (Number(previous.floorId) !== Number(current.floorId)) {
+      const direction = Number(current.floorId) > Number(previous.floorId) ? 'Поднимитесь' : 'Спуститесь';
       const method = current.type === 'elevator' || previous.type === 'elevator' ? 'на лифте' : 'по лестнице';
       steps.push({ kind: 'transition', node: current, label: `${direction} на ${current.floorId} этаж`, detail: method });
-    } else if (index < path.length - 1) {
+    } else {
       steps.push({ kind: 'waypoint', node: current, label: `Продолжайте к точке «${current.name}»`, detail: `${current.floorId} этаж` });
     }
   }
@@ -40,15 +40,22 @@ export function createRouteController(options) {
   return {
     async calculate() {
       if (!options.startId || !options.endId) return;
-      controller?.abort(); controller = new AbortController(); const currentRequest = ++requestId;
+      controller?.abort();
+      const currentRequest = ++requestId;
+      if (options.startId === options.endId) {
+        setBusy(options.region, false);
+        options.onSuccess([options.nodes.get(options.startId)], 0);
+        return;
+      }
+      controller = new AbortController();
       setBusy(options.region, true);
       try {
-        const ids = await options.api.getRouteIds(options.startId, options.endId, options.accessible(), controller.signal);
+        const { ids, totalWeight } = await options.api.getRoute(options.startId, options.endId, options.accessible(), controller.signal);
         if (currentRequest !== requestId) return;
         if (!Array.isArray(ids) || !ids.length) throw new Error('Маршрут не найден.');
         const path = ids.map((id) => options.nodes.get(id));
         if (path.some((node) => !node)) throw new Error('Карта изменилась. Обновите страницу, чтобы построить маршрут.');
-        options.onSuccess(path);
+        options.onSuccess(path, totalWeight);
       } catch (error) {
         if (error.name === 'AbortError' || currentRequest !== requestId) return;
         options.onError(error);

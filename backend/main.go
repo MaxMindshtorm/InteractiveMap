@@ -81,6 +81,7 @@ func main() {
 	protected := r.Group("/api")
 	protected.Use(middleware.AuditLogMiddleware(), middleware.AdminAuthMiddleware(tokens))
 	protected.GET("/auth/session", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+	protected.POST("/auth/logout-all", handlers.LogoutAll)
 	protected.POST("/nodes", handlers.CreateNode)
 	protected.PUT("/nodes/:id", handlers.UpdateNode)
 	protected.DELETE("/nodes/:id", handlers.DeleteNode)

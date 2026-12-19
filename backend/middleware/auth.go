@@ -45,6 +45,7 @@ func AdminAuthMiddleware(tokens auth.Service) gin.HandlerFunc {
 			return
 		}
 		c.Set("adminID", claims.Subject)
+		c.Set("credentialVersion", admin.CredentialVersion)
 		c.Set("adminName", admin.Name)
 		c.Set("role", admin.Role)
 		c.Next()

@@ -53,7 +53,15 @@ export function setupEdgeEditor({ api, data, getFloor, onChanged, onPreview, dra
     button.querySelector('small').textContent = node ? `${label} · ${node.floorId} этаж` : label;
   }
 
+  function updateStatus() {
+    document.getElementById('edge-state').textContent = active.checked ? 'Связь открыта' : 'Связь закрыта';
+    document.getElementById('edge-hint').hidden = active.checked;
+  }
+
+  active.addEventListener('change', updateStatus);
+
   function showForm() {
+    updateStatus();
     picker.hidden = true;
     form.hidden = false;
     document.getElementById('floor-edges').hidden = false;
@@ -206,6 +214,11 @@ export function setupEdgeEditor({ api, data, getFloor, onChanged, onPreview, dra
       const floors = a.floorId === b.floorId ? '' : ` · ${a.floorId} ↔ ${b.floorId} этаж`;
       detail.textContent = `${kindNames[edge.kind]}${floors} · вес ${edge.weight}${edge.isActive ? '' : ' · закрыта'}`;
       button.append(names, detail);
+      if (!edge.isActive) {
+        const warning = element('small', 'edge-closed');
+        warning.textContent = 'Не используется в маршрутах';
+        button.append(warning);
+      }
       button.addEventListener('click', () => select(edge));
       item.append(button);
       list.append(item);

@@ -1,16 +1,27 @@
 const COOKIE_NAME = 'destinationNode';
 
+function writeDestination(value, seconds) {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${COOKIE_NAME}=${encodeURIComponent(value)}; max-age=${seconds}; path=/; SameSite=Lax${secure}`;
+}
+
 /** @param {string} nodeId */
 export function setDestinationCookie(nodeId) {
-  document.cookie = `${COOKIE_NAME}=${encodeURIComponent(nodeId)}; max-age=14400; path=/; SameSite=Lax`;
+  writeDestination(nodeId, 14400);
 }
 
 /** @returns {string|null} */
 export function getDestinationCookie() {
   const entry = document.cookie.split('; ').find((value) => value.startsWith(`${COOKIE_NAME}=`));
-  return entry ? decodeURIComponent(entry.slice(COOKIE_NAME.length + 1)) : null;
+  if (!entry) return null;
+  try {
+    return decodeURIComponent(entry.slice(COOKIE_NAME.length + 1));
+  } catch {
+    clearDestinationCookie();
+    return null;
+  }
 }
 
 export function clearDestinationCookie() {
-  document.cookie = `${COOKIE_NAME}=; max-age=0; path=/; SameSite=Lax`;
+  writeDestination('', 0);
 }

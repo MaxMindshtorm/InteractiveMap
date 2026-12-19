@@ -17,6 +17,23 @@ describe('api request', () => {
   it('throws ApiError and announces an expired session', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'expired' }), { status: 401, headers: { 'content-type': 'application/json' } })));
     await expect(request('/nodes', { method: 'POST', body: '{}', auth: true })).rejects.toBeInstanceOf(ApiError);
+    expect(sessionStorage.removeItem).toHaveBeenCalledWith('adminToken');
     expect(window.dispatchEvent).toHaveBeenCalled();
+  });
+
+  it('does not drop a new login for a late 401 from an older token', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      sessionStorage.getItem.mockReturnValue('new-token');
+      return new Response(null, { status: 401 });
+    }));
+    await expect(request('/auth/session')).rejects.toBeInstanceOf(ApiError);
+    expect(sessionStorage.removeItem).not.toHaveBeenCalled();
+    expect(window.dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it('keeps login errors separate from expired sessions', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+    await expect(request('/login', { auth: false })).rejects.toBeInstanceOf(ApiError);
+    expect(window.dispatchEvent).not.toHaveBeenCalled();
   });
 });

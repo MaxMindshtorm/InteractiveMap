@@ -39,22 +39,31 @@ func CalculateRoute(c *gin.Context) {
 		writeDBError(c, err)
 		return
 	}
-	path, err := algorithm.FindShortestPath(c.Request.Context(), nodes, edges, startID, endID, stairFree)
+	path, weight, err := algorithm.FindShortestPath(c.Request.Context(), nodes, edges, startID, endID, stairFree)
 	if err != nil {
 		if errors.Is(err, c.Request.Context().Err()) {
 			return
 		}
-		if err.Error() == "no path found" {
+		if errors.Is(err, algorithm.ErrStairsEndpoint) {
+			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "В режиме «Без лестниц» нельзя начать или закончить маршрут на лестнице. Выберите другую точку или отключите этот режим."})
+			return
+		}
+		if errors.Is(err, algorithm.ErrNoPath) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Маршрут не найден. Возможно, проход или лифт временно закрыт."})
 			return
 		}
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
-	if c.Query("format") == "ids" {
+	format := c.Query("format")
+	if format == "ids" || format == "summary" {
 		ids := make([]uuid.UUID, len(path))
 		for i, node := range path {
 			ids[i] = node.ID
+		}
+		if format == "summary" {
+			c.JSON(http.StatusOK, gin.H{"ids": ids, "totalWeight": weight})
+			return
 		}
 		c.JSON(http.StatusOK, ids)
 		return

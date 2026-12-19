@@ -11,7 +11,9 @@ export class ApiError extends Error {
 }
 
 export function getErrorMessage(error, fallback = 'Произошла ошибка. Попробуйте ещё раз.') {
-  if (error instanceof ApiError && error.status === 404) return 'Маршрут не найден или точки не связаны.';
+  if (error instanceof ApiError && error.status === 404 && error.url.startsWith('/api/route?')) {
+    return error.message.startsWith('Маршрут не найден') ? error.message : 'Точка маршрута не найдена. Обновите карту.';
+  }
   if (error instanceof ApiError && error.status === 401) return 'Сессия администратора истекла.';
   if (error instanceof ApiError && error.status >= 500) return 'Сервер временно недоступен. Попробуйте ещё раз.';
   if (error instanceof TypeError) return 'Не удалось связаться с сервером.';

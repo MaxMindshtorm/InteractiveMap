@@ -85,6 +85,7 @@ jobs:
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:18080
+          E2E_ADMIN_NAME: ci-admin
         run: |
           bun install --frozen-lockfile
           bun x playwright install --with-deps chromium
